@@ -1,0 +1,42 @@
+{
+	"schemaVersion": 1,
+	"id": "inkmagic",
+	"version": "${version}",
+	"name": "Inkmagic",
+	"description": "A magic mod inspired by Witch Hat Atelier.",
+	"authors": [
+		"SuperAwesomeStuff"
+	],
+	"contact": {
+		"sources": "https://github.com/SuperAwesomeStuff/Inkmagic"
+	},
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.superawesomestuff.inkmagic.Inkmagic"
+		],
+		"client": [
+			"com.superawesomestuff.inkmagic.client.InkmagicClient"
+		],
+		"fabric-client-gametest": [
+			"com.superawesomestuff.inkmagic.client.gametest.ServerPlayClientTest",
+			"com.superawesomestuff.inkmagic.client.gametest.SingleplayerPlayClientTest"
+		],
+		"fabric-gametest": [
+			"com.superawesomestuff.inkmagic.gametest.BuildTests"
+		]
+	},
+	"mixins": [
+		"inkmagic.mixins.json",
+		{
+			"config": "inkmagic.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
