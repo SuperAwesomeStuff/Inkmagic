@@ -26,7 +26,7 @@ Official sources explain the idea of the magic but few detailed rules, and I cou
 - **Starting.** Nothing happens until the ring closes. Witches draw a spell ahead with a small gap, then fill the gap to cast at once.
 - **Empty ring.** Closing one releases a shockwave that destroys the seal [T].
 - **Stopping.** Opening the ring turns the spell off. Erasing or washing off the seal ends it (ch. 4, 7).
-- **Duration.** Neat seals outlast messy ones (ch. 1). Some spells work for as long as the seal survives, and some are temporary. *Manga only:* rewinding time reaches back a day at most, then wears off and the seal vanishes (ch. 55).
+- **Duration.** Neat seals outlast messy ones (ch. 1). Some spells work for as long as the seal survives, and some are temporary. *Manga only:* rewinding a thing's state has a time limit and wears off.
 
 ## What the drawing changes
 
@@ -106,8 +106,6 @@ A few signs, such as repetition and billowing, can sit in the centre as the sigi
 - **Medicine.** Witches may not study it.
 
 **Why:** unrestricted magic led to war and disasters, so witches agreed to restrict it and hide how it works.
-
-*Manga only:* characters reason that a spell nobody has tried can't be forbidden yet (ch. 28).
 
 ## Learning and tests
 

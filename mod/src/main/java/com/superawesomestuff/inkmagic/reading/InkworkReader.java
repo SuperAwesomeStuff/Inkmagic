@@ -1,7 +1,9 @@
 package com.superawesomestuff.inkmagic.reading;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /** Turns strokes into an {@link Inkwork}. */
@@ -17,6 +19,12 @@ public final class InkworkReader {
 
 	/** Strokes this close were most likely meant as one symbol, so two symbols have to explain this much more ink. */
 	private static final float TOGETHER = 1.6F;
+
+	/**
+	 * More than this isn't read at all. A full drawing with a heart and eight marks has about 25 strokes, and the time to read
+	 * one grows with their number.
+	 */
+	public static final int MOST_STROKES_READ = 64, MOST_DOTS_READ = 6000;
 
 	/** One way to divide some strokes into symbols, and how much more of their ink it explains than it leaves as blots. */
 	private record Division(List<Inkwork.Sign> signs, List<Dot> blots, float explained) {
@@ -35,7 +43,12 @@ public final class InkworkReader {
 	private InkworkReader() {
 	}
 
-	public static Optional<Inkwork> read(List<Stroke> strokes) {
+	/** Can take tens of milliseconds, so don't call it on the server's main thread. */
+	public static Optional<Inkwork> read(List<Stroke> drawing) {
+		if (drawing.size() > MOST_STROKES_READ || drawing.stream().mapToInt(stroke -> stroke.dots().size()).sum() > MOST_DOTS_READ) {
+			return Optional.empty();
+		}
+		List<Stroke> strokes = drawing.stream().map(Stroke::oneWay).sorted(Stroke.ORDER).toList();
 		return RingFinder.biggest(strokes).map(found -> {
 			List<Stroke> inside = strokes.stream()
 				.filter(stroke -> !found.strokes().contains(stroke))
@@ -58,34 +71,42 @@ public final class InkworkReader {
 	 * or what each was before.
 	 */
 	private static List<Group> divide(List<Stroke> strokes, Ring ring) {
-		List<Group> groups = new ArrayList<>();
-		for (Stroke stroke : strokes) {
-			List<Stroke> alone = List.of(stroke);
-			groups.add(new Group(alone, asOne(alone, ring)));
+		int count = strokes.size();
+		Group[] groups = new Group[count];
+		float[][] apart = new float[count][count];
+		for (int i = 0; i < count; i++) {
+			List<Stroke> alone = List.of(strokes.get(i));
+			groups[i] = new Group(alone, asOne(alone, ring));
+			for (int j = 0; j < i; j++) {
+				apart[i][j] = apart[j][i] = Math.min(between(strokes.get(i), strokes.get(j)), between(strokes.get(j), strokes.get(i)));
+			}
 		}
 		while (true) {
 			int first = -1, second = -1;
 			float closest = APART * ring.radius();
-			for (int i = 0; i < groups.size(); i++) {
-				for (int j = i + 1; j < groups.size(); j++) {
-					if (groups.get(i).strokes.size() + groups.get(j).strokes.size() <= MOST_STROKES) {
-						float distance = between(groups.get(i).strokes, groups.get(j).strokes);
-						if (distance < closest) {
-							closest = distance;
-							first = i;
-							second = j;
-						}
+			for (int i = 0; i < count; i++) {
+				for (int j = i + 1; j < count; j++) {
+					if (groups[i] != null && groups[j] != null && apart[i][j] < closest
+						&& groups[i].strokes.size() + groups[j].strokes.size() <= MOST_STROKES) {
+						closest = apart[i][j];
+						first = i;
+						second = j;
 					}
 				}
 			}
 			if (first < 0) {
-				return groups;
+				return Arrays.stream(groups).filter(Objects::nonNull).toList();
 			}
-			Group b = groups.remove(second), a = groups.remove(first);
+			Group a = groups[first], b = groups[second];
 			List<Stroke> both = new ArrayList<>(a.strokes);
 			both.addAll(b.strokes);
+			both.sort(Stroke.ORDER);
 			Division together = asOne(both, ring), separate = a.division.and(b.division);
-			groups.add(new Group(both, together.explained > 0 && together.explained * TOGETHER >= separate.explained ? together : separate));
+			groups[first] = new Group(both, together.explained > 0 && together.explained * TOGETHER >= separate.explained ? together : separate);
+			groups[second] = null;
+			for (int i = 0; i < count; i++) {
+				apart[first][i] = apart[i][first] = Math.min(apart[first][i], apart[second][i]);
+			}
 		}
 	}
 
@@ -107,16 +128,6 @@ public final class InkworkReader {
 		float outward = kind == Symbol.Kind.HEART ? 0 : (float) (Math.cos(facing) * at.x() + Math.sin(facing) * at.y()) / out;
 		Inkwork.Sign sign = new Inkwork.Sign(read.symbol(), at, size, outward, (float) facing, read.clarity());
 		return new Division(List.of(sign), List.of(), ink * (0.5F + read.clarity()));
-	}
-
-	private static float between(List<Stroke> a, List<Stroke> b) {
-		float closest = Float.MAX_VALUE;
-		for (Stroke s : a) {
-			for (Stroke t : b) {
-				closest = Math.min(closest, Math.min(between(s, t), between(t, s)));
-			}
-		}
-		return closest;
 	}
 
 	/** From the dots of one to the lines of the other. */

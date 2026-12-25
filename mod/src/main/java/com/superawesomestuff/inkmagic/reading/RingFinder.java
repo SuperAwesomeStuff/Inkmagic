@@ -8,8 +8,15 @@ import java.util.Optional;
 /** Finds the biggest ring in a drawing, in however many strokes it was drawn. */
 final class RingFinder {
 	private static final int DIRECTIONS = 360;
-	/** How far a ring's line may stray from the circle, as a part of the radius. */
-	private static final float STRAY = 0.2F;
+	/** How far a ring's line may stray from the circle at any point and on average, as a part of the radius. */
+	private static final float STRAY = 0.2F, USUAL_STRAY = 0.1F;
+	/** How much of a stroke may stray further, for a hand that overshoots at the end. */
+	private static final float OVERSHOOT = 0.1F;
+	/** How much a stroke may move in or out for its length and still run along the circle. */
+	private static final float SLANT = 0.35F;
+	/** A stroke shorter than this, in radians, is part of the ring only if both its ends touch the rest. Marks near the ring don't. */
+	private static final float SHORT = 0.7F;
+	private static final float TOUCHING = 0.08F;
 	/** The average stray at which roundness reaches 0. A square is at 0.1. */
 	private static final float ROUGHEST = 0.09F;
 	/** Less of a circle than this is only a curve. */
@@ -19,8 +26,36 @@ final class RingFinder {
 	}
 
 	private record Circle(Dot centre, float radius) {
-		boolean near(Stroke stroke) {
-			return stroke.dots().stream().allMatch(dot -> Math.abs(this.centre.distanceTo(dot) - this.radius) <= STRAY * this.radius);
+		float stray(Dot dot) {
+			return Math.abs(this.centre.distanceTo(dot) / this.radius - 1);
+		}
+
+		boolean follows(Stroke stroke) {
+			List<Dot> line = walk(stroke, this.radius / 50);
+			double stray = 0;
+			float nearest = Float.MAX_VALUE, furthest = 0;
+			int kept = 0;
+			for (Dot dot : line) {
+				if (this.stray(dot) <= STRAY) {
+					kept++;
+					stray += this.stray(dot);
+					nearest = Math.min(nearest, this.centre.distanceTo(dot));
+					furthest = Math.max(furthest, this.centre.distanceTo(dot));
+				}
+			}
+			return kept >= (1 - OVERSHOOT) * line.size() && stray <= USUAL_STRAY * kept && furthest - nearest <= SLANT * stroke.length();
+		}
+
+		boolean isLong(Stroke stroke) {
+			return stroke.length() >= SHORT * this.radius;
+		}
+
+		boolean bridges(Stroke stroke, List<Stroke> ring) {
+			return this.touches(stroke.dots().getFirst(), ring) && this.touches(stroke.dots().getLast(), ring);
+		}
+
+		private boolean touches(Dot end, List<Stroke> ring) {
+			return ring.stream().flatMap(stroke -> walk(stroke, this.radius / 50).stream()).anyMatch(dot -> dot.distanceTo(end) <= TOUCHING * this.radius);
 		}
 	}
 
@@ -28,7 +63,9 @@ final class RingFinder {
 	}
 
 	static Optional<Found> biggest(List<Stroke> strokes) {
+		float longest = (float) strokes.stream().mapToDouble(Stroke::length).max().orElse(0);
 		return strokes.stream()
+			.filter(seed -> seed.length() >= longest / 4)
 			.flatMap(seed -> around(seed, strokes).stream())
 			.max(Comparator.comparingDouble(found -> found.ring.radius()));
 	}
@@ -42,9 +79,15 @@ final class RingFinder {
 			if (circle == null) {
 				return Optional.empty();
 			}
-			List<Stroke> along = strokes.stream().filter(circle::near).toList();
+			List<Stroke> following = strokes.stream().filter(circle::follows).toList();
+			List<Stroke> along = new ArrayList<>(following.stream().filter(circle::isLong).toList());
 			if (along.isEmpty()) {
 				return Optional.empty();
+			}
+			for (Stroke stroke : following) {
+				if (!circle.isLong(stroke) && circle.bridges(stroke, along)) {
+					along.add(stroke);
+				}
 			}
 			if (along.equals(ring)) {
 				break;
@@ -60,6 +103,9 @@ final class RingFinder {
 		int dots = 0;
 		for (Stroke stroke : ring) {
 			for (Dot dot : walk(stroke, circle.radius / 100)) {
+				if (circle.stray(dot) > STRAY) {
+					continue;
+				}
 				Dot from = dot.minus(circle.centre);
 				double angle = Math.atan2(from.y(), from.x());
 				inked[Math.floorMod((int) Math.floor(angle / Math.TAU * DIRECTIONS), DIRECTIONS)] = true;
@@ -108,7 +154,8 @@ final class RingFinder {
 			z += square;
 		}
 		double determinant = uu * vv - uv * uv;
-		if (determinant < 1e-6 * (uu + vv) * (uu + vv)) {
+		// Dots in one place or along a straight line.
+		if (determinant <= 1e-6 * (uu + vv) * (uu + vv)) {
 			return null;
 		}
 		double u = (uz * vv - vz * uv) / (2 * determinant), v = (vz * uu - uz * uv) / (2 * determinant);

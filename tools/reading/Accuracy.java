@@ -14,6 +14,7 @@ class Accuracy {
 			return;
 		}
 		time();
+		load();
 		for (double wobble : new double[] {0.5, 1.0, 1.6}) {
 			Map<String, Integer> outcomes = new ConcurrentHashMap<>();
 			IntStream.range(0, Symbol.values().length * DRAWINGS).parallel().forEach(i ->
@@ -71,14 +72,20 @@ class Accuracy {
 			Symbol mark = marks[random.nextInt(marks.length)];
 			boolean reversed = random.nextInt(3) == 0;
 			double angle = turn + Math.TAU * i / count;
-			place(strokes, mark, 200 + 0.68 * radius * Math.cos(angle), 200 + 0.68 * radius * Math.sin(angle), angle + Math.PI / 2 + (reversed ? Math.PI : 0),
-				0.3 * radius, wobble, random);
+			double out = 0.64 + 0.16 * random.nextDouble(), size = 0.24 + 0.1 * random.nextDouble();
+			place(strokes, mark, 200 + out * radius * Math.cos(angle), 200 + out * radius * Math.sin(angle), angle + Math.PI / 2 + (reversed ? Math.PI : 0),
+				size * radius, wobble, random);
 			expected.add(mark + (reversed ? "-" : "+"));
 		}
 		Collections.shuffle(strokes, random);
 		var read = InkworkReader.read(strokes);
 		if (read.isEmpty()) {
 			return "no ring";
+		}
+		List<Stroke> again = new ArrayList<>(strokes.stream().map(st -> random.nextBoolean() ? new Stroke(st.dots().reversed()) : st).toList());
+		Collections.shuffle(again, random);
+		if (!InkworkReader.read(again).equals(read)) {
+			return "changed by the order of strokes";
 		}
 		if (read.get().ring().closed() != closed) {
 			return closed ? "closed ring read as open" : "open ring read as closed";
@@ -117,6 +124,32 @@ class Accuracy {
 			SymbolReader.read(symbol.kind, draw(symbol, i, 1, random));
 		}
 		System.out.printf("one reading takes %.2f ms%n", (System.nanoTime() - start) / 300 / 1e6);
+	}
+
+	/** The slowest things a player could send, and a full honest drawing. */
+	static void load() {
+		Random random = new Random(5);
+		for (int[] size : new int[][] {{InkworkReader.MOST_STROKES_READ - 1, 1}, {InkworkReader.MOST_STROKES_READ - 1, 90}, {8, 700}}) {
+			List<Stroke> strokes = new ArrayList<>();
+			List<Dot> ring = new ArrayList<>();
+			for (int i = 0; i <= 100; i++) {
+				ring.add(new Dot((float) (100 * Math.cos(Math.TAU * i / 100)), (float) (100 * Math.sin(Math.TAU * i / 100))));
+			}
+			strokes.add(new Stroke(ring));
+			for (int i = 0; i < size[0]; i++) {
+				double x = 120 * random.nextDouble() - 60, y = 120 * random.nextDouble() - 60;
+				List<Dot> dots = new ArrayList<>();
+				for (int d = 0; d < size[1]; d++) {
+					dots.add(new Dot((float) (x + 10 * random.nextGaussian()), (float) (y + 10 * random.nextGaussian())));
+				}
+				strokes.add(new Stroke(dots));
+			}
+			long start = System.nanoTime();
+			for (int i = 0; i < 5; i++) {
+				InkworkReader.read(strokes);
+			}
+			System.out.printf("%d strokes of %d dots take %.0f ms%n", size[0], size[1], (System.nanoTime() - start) / 5e6);
+		}
 	}
 
 	static String outcome(Symbol symbol, double wobble, Random random) {

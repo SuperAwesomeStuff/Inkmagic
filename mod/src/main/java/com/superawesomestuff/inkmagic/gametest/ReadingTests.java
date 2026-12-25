@@ -68,6 +68,63 @@ public class ReadingTests {
 		helper.succeed();
 	}
 
+	/** Closing the ring casts the spell, so a mark drawn beside the gap mustn't. */
+	@GameTest
+	public void aMarkBesideTheGapLeavesItOpen(GameTestHelper helper) {
+		for (Symbol symbol : Symbol.values()) {
+			for (double out = 0.68; symbol.kind == Symbol.Kind.MARK && out < 0.85; out += 0.04) {
+				for (double turn : new double[] {0, Math.PI}) {
+					// The gap is centred on the right, just above the start of the ring.
+					List<Stroke> mark = symbol(symbol, out * Math.cos(0.2), -out * Math.sin(0.2), 0.3, Math.PI / 2 - 0.2 + turn);
+					helper.assertTrue(!read(helper, ring(0.4), mark).ring().closed(), symbol + " at " + out + " closed the ring");
+				}
+			}
+		}
+		helper.assertTrue(!read(helper, ring(0.4), List.of(arc(-0.5, 0.1, 85))).ring().closed(), "A loose line inside the ring closed it");
+		helper.assertTrue(!read(helper, ring(0.4), List.of(arc(-0.5, 0.1, 118))).ring().closed(), "A loose line outside the ring closed it");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void marksNearTheRingKeepTheirStrokes(GameTestHelper helper) {
+		for (Symbol symbol : Symbol.values()) {
+			for (double turn : new double[] {0, Math.PI}) {
+				if (symbol.kind == Symbol.Kind.MARK) {
+					List<Inkwork.Sign> marks = read(helper, ring(0), symbol(symbol, 0, -0.8, 0.3, turn)).marks();
+					helper.assertTrue(marks.size() == 1 && marks.getFirst().symbol() == symbol && marks.getFirst().reversed() == turn > 0,
+						symbol + " turned " + turn + " was read as " + marks);
+				}
+			}
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void overshootingTheEndStillMakesARing(GameTestHelper helper) {
+		List<Dot> dots = new ArrayList<>(arc(0, Math.TAU).dots());
+		dots.add(new Dot(225, 105));
+		helper.assertTrue(read(helper, List.of(new Stroke(dots))).ring().closed(), "The ring should be closed");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void hostileDrawingsAreRefused(GameTestHelper helper) {
+		for (float bad : new float[] {Float.NaN, Float.POSITIVE_INFINITY, 1e36F}) {
+			try {
+				new Dot(bad, 0);
+				helper.fail("A dot at " + bad + " should be refused");
+			} catch (IllegalArgumentException expected) {
+				// Refused.
+			}
+		}
+		List<Stroke> strokes = new ArrayList<>(ring(0));
+		for (int i = 0; i < InkworkReader.MOST_STROKES_READ; i++) {
+			strokes.add(new Stroke(List.of(new Dot(100 + i % 9, 100 + i / 9F))));
+		}
+		helper.assertTrue(InkworkReader.read(strokes).isEmpty(), "Too many strokes shouldn't be read");
+		helper.succeed();
+	}
+
 	@GameTest
 	public void aScribbleIsABlotAndLessNeat(GameTestHelper helper) {
 		List<Dot> scribble = new ArrayList<>();
@@ -103,10 +160,14 @@ public class ReadingTests {
 	}
 
 	private static Stroke arc(double from, double to) {
+		return arc(from, to, 100);
+	}
+
+	private static Stroke arc(double from, double to, double radius) {
 		List<Dot> dots = new ArrayList<>();
 		for (int i = 0; i <= 60; i++) {
 			double angle = from + (to - from) * i / 60;
-			dots.add(new Dot((float) (100 + 100 * Math.cos(angle)), (float) (100 + 100 * Math.sin(angle))));
+			dots.add(new Dot((float) (100 + radius * Math.cos(angle)), (float) (100 + radius * Math.sin(angle))));
 		}
 		return new Stroke(dots);
 	}
