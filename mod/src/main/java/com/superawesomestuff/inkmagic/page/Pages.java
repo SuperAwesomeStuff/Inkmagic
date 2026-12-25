@@ -1,0 +1,99 @@
+package com.superawesomestuff.inkmagic.page;
+
+import com.superawesomestuff.inkmagic.InkItems;
+import com.superawesomestuff.inkmagic.reading.Inkwork;
+import com.superawesomestuff.inkmagic.reading.InkworkReader;
+import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Origin;
+import com.superawesomestuff.inkmagic.spell.Spell;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Prediction;
+import net.minecraft.util.Util;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+/** Drawing on pages and casting from them. */
+public final class Pages {
+	private Pages() {
+	}
+
+	public static void register() {
+		PayloadTypeRegistry.serverboundPlay().registerLarge(SavePage.TYPE, SavePage.CODEC, 64 * 1024);
+		ServerPlayNetworking.registerGlobalReceiver(SavePage.TYPE, (packet, context) -> save(context.player(), packet.drawing()));
+	}
+
+	/** The hand that holds a page while the other holds a pen. */
+	public static Optional<InteractionHand> drawingHand(Player player) {
+		for (InteractionHand hand : InteractionHand.values()) {
+			InteractionHand other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+			if (player.getItemInHand(hand).is(InkItems.PAGE) && player.getItemInHand(other).is(InkItems.PEN)) {
+				return Optional.of(hand);
+			}
+		}
+		return Optional.empty();
+	}
+
+	public static void save(ServerPlayer player, PageDrawing drawing) {
+		Optional<InteractionHand> hand = drawingHand(player);
+		if (hand.isEmpty()) {
+			return;
+		}
+		ItemStack held = player.getItemInHand(hand.get());
+		PageDrawing before = held.getOrDefault(InkItems.DRAWING, PageDrawing.BLANK);
+		PageDrawing after = new PageDrawing(InkworkReader.VERSION, drawing.strokes());
+		if (after.equals(before) || !InkItems.spendInk(player, after.inkUsed() - before.inkUsed())) {
+			return;
+		}
+		ItemStack drawn = held.copyWithCount(1);
+		if (after.strokes().isEmpty()) {
+			drawn.remove(InkItems.DRAWING);
+		} else {
+			drawn.set(InkItems.DRAWING, after);
+		}
+		held.shrink(1);
+		if (held.isEmpty()) {
+			player.setItemInHand(hand.get(), drawn);
+		} else {
+			player.getInventory().placeItemBackInInventory(drawn, Prediction.SERVER_ONLY);
+		}
+		player.level().playSound(null, player, SoundEvents.INK_SAC_USE, SoundSource.PLAYERS, 0.5F, 1.4F);
+		// Closing the ring casts the spell, so a page saved with a whole ring goes off at once.
+		read(player, after, inkwork -> {
+			if (inkwork.ring().closed()) {
+				cast(player, drawn, inkwork);
+			}
+		});
+	}
+
+	/** Draws the last of the ring and lets the spell go. */
+	public static void finish(ServerPlayer player, ItemStack page) {
+		PageDrawing drawing = page.get(InkItems.DRAWING);
+		if (drawing != null) {
+			read(player, drawing, inkwork -> cast(player, page, inkwork));
+		}
+	}
+
+	private static void read(ServerPlayer player, PageDrawing drawing, Consumer<Inkwork> then) {
+		CompletableFuture.supplyAsync(() -> InkworkReader.read(drawing.strokes()), Util.backgroundExecutor())
+			.thenAcceptAsync(inkwork -> inkwork.ifPresentOrElse(then,
+				() -> player.sendOverlayMessage(Component.translatable("inkmagic.page.no_ring"))), player.level().getServer());
+	}
+
+	private static void cast(ServerPlayer player, ItemStack page, Inkwork inkwork) {
+		// The player may have thrown the page away or used it already while it was being read.
+		if (!player.isAlive() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page)) {
+			return;
+		}
+		page.shrink(1);
+		Casting.cast(Spell.of(inkwork, inkwork.ring().radius() * PageDrawing.BLOCKS), Origin.inHand(player));
+	}
+}

@@ -25,7 +25,8 @@
 		"fabric-gametest": [
 			"com.superawesomestuff.inkmagic.gametest.BuildTests",
 			"com.superawesomestuff.inkmagic.gametest.ReadingTests",
-			"com.superawesomestuff.inkmagic.gametest.SpellTests"
+			"com.superawesomestuff.inkmagic.gametest.SpellTests",
+			"com.superawesomestuff.inkmagic.gametest.PageTests"
 		]
 	},
 	"mixins": [

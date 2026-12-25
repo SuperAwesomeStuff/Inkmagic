@@ -14,54 +14,21 @@ The user handed design decisions for the first complete version to the agent bui
 
 **Decided:**
 
-- Closing the ring casts the spell. Any ink that isn't in a ring is only ink. How a drawing is read is [built](systems/reading.md).
-- The server reads drawings; the client only sends points.
-- Blots make a spell less steady but never stop it.
-- Every drawing stores the version of the symbol set it was read with, so changing a symbol later doesn't change old drawings.
+How a drawing is read is [built](systems/reading.md).
 
-| What you draw | What it changes |
-| --- | --- |
-| Ring size | Strength, with less gain the bigger it gets |
-| Heart size in the ring | Strength, by up to a quarter either way |
-| Roundness of the ring and clarity of the symbols | *Neatness*: how long the spell lasts and how steady it is |
-| Number and length of a mark | How much of that mark's meaning the spell has |
-| Marks heavier on one side | The spell leans that way |
+- Every drawing stores the version of the symbol set it was read with, so changing a symbol later doesn't change old drawings. The version is stored, but nothing uses it yet.
 
 ## Symbols
 
-**Decided:**
+The eight hearts and eight marks are [built](systems/spells.md).
 
-| Heart | Substance |
-| --- | --- |
-| Ember | Fire and heat |
-| Tide | Water |
-| Loam | Earth and stone |
-| Gale | Moving air |
-| Glow | Light |
-| Rime | Ice and cold |
-| Verdure | Plants |
-| Volt | Lightning |
-
-| Mark | Meaning | Reversed |
-| --- | --- | --- |
-| Lance | A narrow beam out of the ring | Draws in along the beam |
-| Bloom | Spreads in every direction | A hollow shell around the ring |
-| Knot | Pulls together and hardens | Pushes apart and breaks |
-| Vane | Turns the spell the way it points | Turns it back |
-| Loft | Lifts what it touches | Presses it down |
-| Tarry | Lasts longer, more gently | Over at once, and stronger |
-| Hush | Softens: no harm, no damage to blocks | Sharpens |
-| Lattice | Lays the substance down as a solid shape | Takes such a shape apart |
-
-Two or more hearts in one ring mix. What a mix does follows from its substances, such as ember and tide making steam.
+**Decided:** a mix of hearts also does what its substances do to each other, such as ember and tide making steam. Now each heart only does its own part.
 
 ## Casting
 
 **Decided:**
 
-- **On a page.** Leave a gap to keep the spell ready. Using the page in the world finishes the ring and casts it where you look. The page is used up.
 - **On blocks.** The spell comes out of the surface and keeps working until its ink wears out. Rubbing out any part of the ring stops it, and drawing the part back starts it again.
-- **An empty ring** pops: a harmless push that wipes the ink.
 - **Joined rings.** A line between two rings makes them work as one spell with both strengths. A ring inside another waits for the outer one, and the marks between them act on it.
 - **Redstone.** An open ring counts as closed while the block under its gap is powered.
 
@@ -69,8 +36,7 @@ Two or more hearts in one ring mix. What a mix does follows from its substances,
 
 **Decided:**
 
-- Ink is made from oak galls, which drop from oak leaves, with amethyst and water. Real ink was made from galls, and amethyst already hums with something in vanilla.
-- **Pen** for pages and blocks, **chalk** for blocks only (cheap, rough, rubs off when walked on), **scribing iron** for lines that rain can't wash away.
+- The [pen](systems/pages.md) also draws on blocks. **Chalk** is for blocks only (cheap, rough, rubs off when walked on), and the **scribing iron** is for lines that rain can't wash away.
 - Rain and flowing water wash ink off blocks. Honeycomb protects it.
 
 ## Charms

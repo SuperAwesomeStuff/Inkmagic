@@ -1,1 +1,11 @@
-{}
+{
+	"itemGroup.inkmagic": "Inkmagic",
+	"item.inkmagic.oak_gall": "Oak Gall",
+	"item.inkmagic.ink_bottle": "Bottle of Gall Ink",
+	"item.inkmagic.page": "Page",
+	"item.inkmagic.pen": "Pen",
+	"inkmagic.page.title": "Page",
+	"inkmagic.page.undo": "Undo",
+	"inkmagic.page.no_ring": "There's no ring on this page, so nothing holds the magic",
+	"inkmagic.pen.dry": "The pen is dry. Carry a Bottle of Gall Ink to refill it"
+}

@@ -1,0 +1,26 @@
+# Pages
+
+Drawing a spell on paper and casting it. What the spell does is in [spells](spells.md).
+
+## Drawing
+
+Hold a **pen** in one hand and a **page** in the other, and use either. The left button draws, the right button rubs out whole strokes, and **Undo** takes back the last one. The drawing is saved when the screen closes.
+
+- **Ring left open:** the page keeps the spell. Use it without the pen to finish the ring and cast where you look. The page is used up.
+- **Ring closed:** the spell goes off as soon as the page is saved.
+- **No ring:** the page keeps the ink and can be drawn on again. Using it says that there's no ring.
+
+The client only sends the lines. The server checks the pen, the page and the ink, then reads the drawing off its main thread.
+
+## Ink and tools
+
+| Item | Made from |
+| --- | --- |
+| Oak gall | Drops from oak leaves, 6% of the time |
+| Bottle of gall ink | 2 oak galls, an amethyst shard and a glass bottle |
+| Page (2) | 2 paper |
+| Pen | A feather, a stick and a copper ingot |
+
+A full pen draws 40 page widths of line, enough for about 6 spells. It refills by itself from bottles you carry and gives back the glass.
+
+`tools/art/textures.py` draws the textures.

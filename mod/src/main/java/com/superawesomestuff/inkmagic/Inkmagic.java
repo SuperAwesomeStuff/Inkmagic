@@ -1,5 +1,6 @@
 package com.superawesomestuff.inkmagic;
 
+import com.superawesomestuff.inkmagic.page.Pages;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -11,6 +12,8 @@ public class Inkmagic implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		InkItems.register();
+		Pages.register();
 		LOGGER.info("Inkmagic loaded");
 	}
 

@@ -1,0 +1,13 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"inkmagic:oak_gall",
+		"inkmagic:oak_gall",
+		"minecraft:amethyst_shard",
+		"minecraft:glass_bottle"
+	],
+	"result": {
+		"id": "inkmagic:ink_bottle",
+		"count": 1
+	}
+}
