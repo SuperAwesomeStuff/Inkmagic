@@ -1,0 +1,164 @@
+package com.superawesomestuff.inkmagic.spell;
+
+import com.superawesomestuff.inkmagic.reading.Symbol;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Makes a spell happen once. Marks decide where it reaches and how it moves things, and hearts what it does to them. */
+public final class Casting {
+	/** How many blocks one casting may look at and change. */
+	private static final int MOST_LOOKED_AT = 4000, MOST_CHANGED = 48;
+	private static final double FASTEST = 3;
+
+	private Casting() {
+	}
+
+	public static void cast(Spell spell, Origin origin) {
+		ServerLevel level = origin.level();
+		if (spell.hearts().isEmpty()) {
+			pop(origin);
+			return;
+		}
+		List<Substance> substances = spell.hearts().stream().map(Substance::of).toList();
+		Vec3 aim = waver(origin.aim(spell), spell.steadiness(), level.getRandom());
+		Reach reach = Reach.of(spell, origin.at(), aim);
+		boolean soft = spell.amount(Symbol.HUSH) > 0;
+		for (Entity entity : level.getEntities((Entity) null, reach.box(), entity -> entity.isAlive() && !entity.isSpectator())) {
+			Vec3 middle = entity.getBoundingBox().getCenter();
+			// The caster holds the page, so a spell never starts by hitting them.
+			if (reach.contains(middle) && !(entity == origin.caster() && spell.amount(Symbol.BLOOM) == 0 && spell.amount(Symbol.LOFT) == 0)) {
+				touch(spell, substances, origin, reach, aim, entity, middle, soft);
+			}
+		}
+		changeBlocks(spell, substances, origin, reach, soft);
+		show(substances, level, reach, spell.power());
+	}
+
+	/** A ring with nothing in it lets go of its magic at once: a harmless push. */
+	private static void pop(Origin origin) {
+		for (Entity entity : origin.level().getEntities(origin.caster(), AABB.ofSize(origin.at(), 4, 4, 4))) {
+			push(entity, entity.position().subtract(origin.at()).normalize().scale(0.4));
+		}
+		Vec3 at = origin.at();
+		origin.level().sendParticles(ParticleTypes.POOF, at.x, at.y, at.z, 8, 0.2, 0.2, 0.2, 0.05);
+		origin.level().playSound(null, at.x, at.y, at.z, SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, SoundSource.PLAYERS, 1, 1);
+	}
+
+	/** An unsteady spell goes off to one side, by up to about 35 degrees. */
+	private static Vec3 waver(Vec3 aim, float steadiness, RandomSource random) {
+		double most = 0.7 * (1 - steadiness) * (1 - steadiness);
+		return aim.add((random.nextDouble() * 2 - 1) * most, (random.nextDouble() * 2 - 1) * most, (random.nextDouble() * 2 - 1) * most).normalize();
+	}
+
+	private static void touch(Spell spell, List<Substance> substances, Origin origin, Reach reach, Vec3 aim, Entity entity, Vec3 middle, boolean soft) {
+		float hush = spell.amount(Symbol.HUSH), force = 0, harm = 0;
+		for (Substance substance : substances) {
+			substance.touch(entity, spell.power(), soft);
+			force += substance.force;
+			harm += substance.harm;
+		}
+		if (!soft && harm > 0 && entity instanceof LivingEntity && origin.caster() != null) {
+			Substance hardest = substances.stream().max(Comparator.comparingDouble(substance -> substance.harm)).orElseThrow();
+			float damage = harm * spell.power() * (1 - 0.25F * hush);
+			entity.hurtServer(origin.level(), hardest.harm(origin.level().damageSources(), origin.caster()), damage);
+		}
+		Vec3 fromLine = middle.subtract(reach.nearestOnLine(middle));
+		Vec3 outward = fromLine.lengthSqr() < 1e-4 ? Vec3.ZERO : fromLine.normalize();
+		// Every heart can move things a little when a mark asks it to. Only some do it by themselves.
+		float asked = Math.max(force, 0.4F);
+		Vec3 along = aim.scale(spell.amount(Symbol.LANCE) == 0 ? force : asked * Math.signum(spell.amount(Symbol.LANCE)));
+		Vec3 motion = along
+			.add(outward.scale(asked * Math.clamp(spell.amount(Symbol.BLOOM) - spell.amount(Symbol.KNOT), -2, 2)))
+			.add(0, asked * spell.amount(Symbol.LOFT), 0);
+		push(entity, motion.scale(0.5 * spell.power() * (soft ? 0.5 : 1)));
+	}
+
+	private static void push(Entity entity, Vec3 motion) {
+		if (motion.lengthSqr() < 1e-4 || !entity.isPushable() && entity instanceof LivingEntity) {
+			return;
+		}
+		entity.push(motion.length() > FASTEST ? motion.normalize().scale(FASTEST) : motion);
+		entity.syncVelocity = true;
+	}
+
+	private static void changeBlocks(Spell spell, List<Substance> substances, Origin origin, Reach reach, boolean soft) {
+		ServerLevel level = origin.level();
+		BlockChanges changes = new BlockChanges(level, origin.caster(), MOST_CHANGED);
+		float lattice = spell.amount(Symbol.LATTICE), knot = spell.amount(Symbol.KNOT);
+		int looked = 0;
+		for (BlockPos pos : inside(reach)) {
+			if (looked++ >= MOST_LOOKED_AT) {
+				return;
+			}
+			BlockState state = level.getBlockState(pos);
+			if (lattice > 0) {
+				substances.stream().map(Casting::solid).filter(block -> block != Blocks.AIR).findFirst()
+					.filter(block -> level.isUnobstructed(null, block.defaultBlockState().getCollisionShape(level, pos).move(pos)))
+					.ifPresent(block -> changes.fill(pos, block.defaultBlockState()));
+				continue;
+			}
+			if (lattice < 0 && substances.stream().anyMatch(substance -> state.is(solid(substance)))) {
+				changes.breakUp(pos, 1);
+				continue;
+			}
+			if (knot < 0 && !soft && substances.contains(Substance.LOAM)) {
+				changes.breakUp(pos, 1.5F * spell.power());
+				continue;
+			}
+			for (Substance substance : substances) {
+				substance.touch(level, pos, state, changes, soft);
+			}
+		}
+	}
+
+	/** Nearest first, so that a spell that runs out of changes leaves the far end undone. */
+	private static List<BlockPos> inside(Reach reach) {
+		List<BlockPos> inside = new ArrayList<>();
+		AABB box = reach.box();
+		for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()), BlockPos.containing(box.getMaxPosition()))) {
+			if (reach.contains(Vec3.atCenterOf(pos))) {
+				inside.add(pos.immutable());
+			}
+		}
+		inside.sort(Comparator.comparingDouble(pos -> pos.distToCenterSqr(reach.from())));
+		return inside;
+	}
+
+	/** What a lattice of this substance is built from. Air means that it can't hold a shape. */
+	private static Block solid(Substance substance) {
+		return switch (substance) {
+			case LOAM -> Blocks.PACKED_MUD;
+			case RIME -> Blocks.PACKED_ICE;
+			case VERDURE -> Blocks.MOSS_BLOCK;
+			case GLOW -> Blocks.LIGHT;
+			case EMBER, TIDE, GALE, VOLT -> Blocks.AIR;
+		};
+	}
+
+	private static void show(List<Substance> substances, ServerLevel level, Reach reach, float power) {
+		Vec3 line = reach.to().subtract(reach.from());
+		int steps = 1 + (int) line.length();
+		for (Substance substance : substances) {
+			for (int i = 0; i < steps; i++) {
+				Vec3 at = reach.from().add(line.scale((double) i / steps));
+				double spread = reach.width() / 2;
+				level.sendParticles(substance.particle, at.x, at.y, at.z, 6 + Math.round(4 * power), spread, spread, spread, 0.02);
+			}
+			level.playSound(null, reach.from().x, reach.from().y, reach.from().z, substance.sound, SoundSource.PLAYERS, 0.7F, 1.2F - 0.08F * power);
+		}
+	}
+}

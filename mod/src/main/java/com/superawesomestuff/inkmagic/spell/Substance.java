@@ -69,7 +69,7 @@ enum Substance {
 			}
 		}
 	},
-	LOAM(Symbol.LOAM, ParticleTypes.DUST_PLUME, SoundEvents.GRAVEL_BREAK, 0.4F, 1.5F) {
+	LOAM(Symbol.LOAM, ParticleTypes.DUST_PLUME, SoundEvents.BRUSH_GRAVEL_COMPLETED, 0.4F, 1.5F) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
 			if (entity instanceof LivingEntity living) {
@@ -98,7 +98,7 @@ enum Substance {
 			}
 		}
 	},
-	RIME(Symbol.RIME, ParticleTypes.SNOWFLAKE, SoundEvents.POWDER_SNOW_PLACE, 0.2F, 0.75F) {
+	RIME(Symbol.RIME, ParticleTypes.SNOWFLAKE, SoundEvents.PLAYER_HURT_FREEZE, 0.2F, 0.75F) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
 			entity.clearFire();
