@@ -1,5 +1,6 @@
 package com.superawesomestuff.inkmagic.client.page;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.Inkmagic;
 import com.superawesomestuff.inkmagic.page.PageDrawing;
@@ -69,9 +70,9 @@ public class PageScreen extends Screen {
 		if (!this.isOnPage(event.x(), event.y())) {
 			return false;
 		}
-		if (event.button() == 0 && this.strokes.size() < InkworkReader.MOST_STROKES_READ) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.strokes.size() < InkworkReader.MOST_STROKES_READ) {
 			this.drawing = new ArrayList<>(List.of(this.onPage(event.x(), event.y())));
-		} else if (event.button() == 1) {
+		} else if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 			this.rub(event);
 		}
 		return true;
@@ -79,7 +80,7 @@ public class PageScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-		if (event.button() == 1) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 			this.rub(event);
 			return true;
 		}

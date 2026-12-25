@@ -1,5 +1,6 @@
 package com.superawesomestuff.inkmagic.client.gametest;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.client.page.PageScreen;
 import com.superawesomestuff.inkmagic.reading.Dot;
@@ -29,7 +30,7 @@ final class PagePlay {
 			player.setItemInHand(InteractionHand.OFF_HAND, pen);
 		});
 		context.waitTicks(5);
-		context.getInput().pressMouse(1);
+		context.getInput().pressKey(options -> options.keyUse);
 		context.waitForScreen(PageScreen.class);
 
 		// An open ring with a heart of ember and two lances, in window pixels around the middle of the page.
@@ -53,11 +54,11 @@ final class PagePlay {
 			Dot dot = stroke.dots().get(i);
 			context.getInput().setCursorPos(640 + radius * (x + dot.x() * scale), 300 + radius * (y + dot.y() * scale));
 			if (i == 0) {
-				context.getInput().holdMouse(0);
+				context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
 			}
 			context.waitTick();
 		}
-		context.getInput().releaseMouse(0);
+		context.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		context.waitTick();
 	}
 }
