@@ -108,15 +108,35 @@ public class ReadingTests {
 	}
 
 	@GameTest
+	public void aRingInPiecesIsClosed(GameTestHelper helper) {
+		for (int pieces = 2; pieces <= 12; pieces++) {
+			List<Stroke> ring = new ArrayList<>();
+			for (int i = 0; i < pieces; i++) {
+				ring.add(arc(Math.TAU * i / pieces, Math.TAU * (i + 1) / pieces + 0.05));
+			}
+			helper.assertTrue(read(helper, ring).ring().closed(), "A ring in " + pieces + " pieces should be closed");
+		}
+		Inkwork bridged = read(helper, ring(0.8), List.of(arc(-0.85, -0.38), arc(-0.42, 0.05)));
+		helper.assertTrue(bridged.ring().closed() && bridged.marks().isEmpty(), "Two short strokes should close the gap: " + bridged);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void plainLinesAndCirclesAreBlots(GameTestHelper helper) {
+		Inkwork circle = read(helper, ring(0), List.of(arc(0.7, 0.7 + Math.TAU, 25)));
+		helper.assertTrue(circle.hearts().isEmpty() && circle.blots().size() == 1, "A circle in the middle was read as " + circle);
+		Inkwork line = read(helper, ring(0), List.of(new Stroke(List.of(new Dot(100, 20), new Dot(101, 50)))));
+		helper.assertTrue(line.marks().isEmpty() && line.blots().size() == 1, "A line was read as " + line);
+		helper.succeed();
+	}
+
+	@GameTest
 	public void hostileDrawingsAreRefused(GameTestHelper helper) {
 		for (float bad : new float[] {Float.NaN, Float.POSITIVE_INFINITY, 1e36F}) {
-			try {
-				new Dot(bad, 0);
-				helper.fail("A dot at " + bad + " should be refused");
-			} catch (IllegalArgumentException expected) {
-				// Refused.
-			}
+			helper.assertTrue(InkworkReader.read(List.of(arc(0, Math.TAU), new Stroke(List.of(new Dot(bad, 0))))).isEmpty(), "A dot at " + bad + " should be refused");
 		}
+		Stroke bent = new Stroke(List.of(new Dot(0, 0), new Dot(1500, 9), new Dot(3000, 0)));
+		read(helper, ring(0), List.of(bent));
 		List<Stroke> strokes = new ArrayList<>(ring(0));
 		for (int i = 0; i < InkworkReader.MOST_STROKES_READ; i++) {
 			strokes.add(new Stroke(List.of(new Dot(100 + i % 9, 100 + i / 9F))));

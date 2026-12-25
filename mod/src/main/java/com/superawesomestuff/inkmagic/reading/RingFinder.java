@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Finds the biggest ring in a drawing, in however many strokes it was drawn. */
 final class RingFinder {
@@ -14,9 +15,9 @@ final class RingFinder {
 	private static final float OVERSHOOT = 0.1F;
 	/** How much a stroke may move in or out for its length and still run along the circle. */
 	private static final float SLANT = 0.35F;
-	/** A stroke shorter than this, in radians, is part of the ring only if both its ends touch the rest. Marks near the ring don't. */
+	/** A stroke shorter than this, in radians, is part of the ring only if both its ends touch other parts. Marks near the ring don't. */
 	private static final float SHORT = 0.7F;
-	private static final float TOUCHING = 0.08F;
+	private static final float TOUCHING = 0.1F;
 	/** The average stray at which roundness reaches 0. A square is at 0.1. */
 	private static final float ROUGHEST = 0.09F;
 	/** Less of a circle than this is only a curve. */
@@ -50,8 +51,17 @@ final class RingFinder {
 			return stroke.length() >= SHORT * this.radius;
 		}
 
-		boolean bridges(Stroke stroke, List<Stroke> ring) {
-			return this.touches(stroke.dots().getFirst(), ring) && this.touches(stroke.dots().getLast(), ring);
+		/** Drops loose short strokes, then any that were only touching those, until every stroke left is part of a chain. */
+		List<Stroke> chained(List<Stroke> following) {
+			List<Stroke> chain = new ArrayList<>(following);
+			while (chain.removeIf(stroke -> !this.isLong(stroke) && !this.isJoined(stroke, chain))) {
+			}
+			return chain;
+		}
+
+		private boolean isJoined(Stroke stroke, List<Stroke> chain) {
+			List<Stroke> others = chain.stream().filter(other -> other != stroke).toList();
+			return this.touches(stroke.dots().getFirst(), others) && this.touches(stroke.dots().getLast(), others);
 		}
 
 		private boolean touches(Dot end, List<Stroke> ring) {
@@ -64,30 +74,40 @@ final class RingFinder {
 
 	static Optional<Found> biggest(List<Stroke> strokes) {
 		float longest = (float) strokes.stream().mapToDouble(Stroke::length).max().orElse(0);
-		return strokes.stream()
-			.filter(seed -> seed.length() >= longest / 4)
+		return Stream.concat(
+				strokes.stream().filter(seed -> seed.length() >= longest / 4).map(List::of),
+				Stream.of(outermost(strokes)).filter(seed -> !seed.isEmpty()))
 			.flatMap(seed -> around(seed, strokes).stream())
 			.max(Comparator.comparingDouble(found -> found.ring.radius()));
 	}
 
-	/** Grows a ring from one stroke by adding every stroke that lies along the same circle. */
-	private static Optional<Found> around(Stroke seed, List<Stroke> strokes) {
-		List<Stroke> ring = List.of(seed);
+	/** The strokes at the edge of the drawing. A ring in many short pieces is easier to see from these than from any one of them. */
+	private static List<Stroke> outermost(List<Stroke> strokes) {
+		float left = Float.MAX_VALUE, top = Float.MAX_VALUE, right = -Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+		for (Stroke stroke : strokes) {
+			for (Dot dot : stroke.dots()) {
+				left = Math.min(left, dot.x());
+				right = Math.max(right, dot.x());
+				top = Math.min(top, dot.y());
+				bottom = Math.max(bottom, dot.y());
+			}
+		}
+		Circle edge = new Circle(new Dot((left + right) / 2, (top + bottom) / 2), Math.max(right - left, bottom - top) / 2);
+		return strokes.stream().filter(stroke -> stroke.dots().stream().allMatch(dot -> edge.stray(dot) <= STRAY)).toList();
+	}
+
+	/** Grows a ring from some strokes by adding every stroke that lies along the same circle. */
+	private static Optional<Found> around(List<Stroke> seed, List<Stroke> strokes) {
+		List<Stroke> ring = seed;
 		Circle circle = null;
 		for (int i = 0; i < 4; i++) {
 			circle = fit(ring);
 			if (circle == null) {
 				return Optional.empty();
 			}
-			List<Stroke> following = strokes.stream().filter(circle::follows).toList();
-			List<Stroke> along = new ArrayList<>(following.stream().filter(circle::isLong).toList());
+			List<Stroke> along = circle.chained(strokes.stream().filter(circle::follows).toList());
 			if (along.isEmpty()) {
 				return Optional.empty();
-			}
-			for (Stroke stroke : following) {
-				if (!circle.isLong(stroke) && circle.bridges(stroke, along)) {
-					along.add(stroke);
-				}
 			}
 			if (along.equals(ring)) {
 				break;

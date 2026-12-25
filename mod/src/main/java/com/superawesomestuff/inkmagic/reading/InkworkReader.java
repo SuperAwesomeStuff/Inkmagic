@@ -25,6 +25,8 @@ public final class InkworkReader {
 	 * one grows with their number.
 	 */
 	public static final int MOST_STROKES_READ = 64, MOST_DOTS_READ = 6000;
+	/** Dots further out than this, or that aren't numbers, come from a broken or hostile client. */
+	private static final float FURTHEST = 100_000;
 
 	/** One way to divide some strokes into symbols, and how much more of their ink it explains than it leaves as blots. */
 	private record Division(List<Inkwork.Sign> signs, List<Dot> blots, float explained) {
@@ -43,9 +45,10 @@ public final class InkworkReader {
 	private InkworkReader() {
 	}
 
-	/** Can take tens of milliseconds, so don't call it on the server's main thread. */
+	/** Takes about 30 ms for a full drawing and 500 ms for the worst one allowed, so don't call it on the server's main thread. */
 	public static Optional<Inkwork> read(List<Stroke> drawing) {
-		if (drawing.size() > MOST_STROKES_READ || drawing.stream().mapToInt(stroke -> stroke.dots().size()).sum() > MOST_DOTS_READ) {
+		if (drawing.size() > MOST_STROKES_READ || drawing.stream().mapToInt(stroke -> stroke.dots().size()).sum() > MOST_DOTS_READ
+			|| !drawing.stream().flatMap(stroke -> stroke.dots().stream()).allMatch(dot -> Math.abs(dot.x()) <= FURTHEST && Math.abs(dot.y()) <= FURTHEST)) {
 			return Optional.empty();
 		}
 		List<Stroke> strokes = drawing.stream().map(Stroke::oneWay).sorted(Stroke.ORDER).toList();

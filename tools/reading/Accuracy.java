@@ -62,7 +62,11 @@ class Accuracy {
 			double angle = start + sweep * i / 60;
 			ring.add(new Dot((float) (200 + radius * oval * (1 + drift) * Math.cos(angle)), (float) (200 + radius * (1 + drift) * Math.sin(angle))));
 		}
-		strokes.add(new Stroke(ring));
+		// In one to six pieces, with a little overlap.
+		int pieces = 1 + random.nextInt(6);
+		for (int i = 0; i < pieces; i++) {
+			strokes.add(new Stroke(ring.subList(60 * i / pieces, Math.min(61, 60 * (i + 1) / pieces + 2))));
+		}
 		Symbol heart = hearts[random.nextInt(hearts.length)];
 		place(strokes, heart, 200, 200, random.nextDouble() * Math.TAU, 0.55 * radius, wobble, random);
 		int count = random.nextInt(9);

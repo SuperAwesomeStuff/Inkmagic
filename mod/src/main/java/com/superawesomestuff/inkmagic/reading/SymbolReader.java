@@ -27,6 +27,9 @@ public final class SymbolReader {
 	private record Template(Symbol symbol, double turn, Cloud rough, Cloud fine, double ink) {
 	}
 
+	/** What isn't a symbol however well it's drawn. Without these, a line would be read as whichever symbol is mostly line. */
+	private static final List<Cloud> PLAIN = plain();
+
 	private record Candidate(Template template, float distance) {
 	}
 
@@ -38,6 +41,19 @@ public final class SymbolReader {
 	}
 
 	private SymbolReader() {
+	}
+
+	private static List<Cloud> plain() {
+		List<Cloud> shapes = new ArrayList<>();
+		for (int i = 0; i < 12; i++) {
+			shapes.add(Cloud.of(List.of(new Stroke(List.of(new Dot(-1, 0), new Dot(1, 0)))), Math.PI * i / 12, FINE));
+		}
+		List<Dot> circle = new ArrayList<>();
+		for (int i = 0; i <= 32; i++) {
+			circle.add(new Dot((float) Math.cos(Math.TAU * i / 32), (float) Math.sin(Math.TAU * i / 32)));
+		}
+		shapes.add(Cloud.of(List.of(new Stroke(circle)), 0, FINE));
+		return List.copyOf(shapes);
 	}
 
 	private static List<Template> templates(Symbol.Kind kind, int turns) {
@@ -102,6 +118,10 @@ public final class SymbolReader {
 			} else if (best.symbol != template.symbol) {
 				runnerUp = Math.min(runnerUp, d);
 			}
+		}
+		float closest = distance;
+		if (PLAIN.stream().anyMatch(shape -> drawn.distanceTo(shape) <= closest)) {
+			return Optional.empty();
 		}
 		if (distance > WORST || runnerUp - distance < LEAD || Math.abs(Math.log(ink(strokes) / best.ink)) > INK) {
 			return Optional.empty();
