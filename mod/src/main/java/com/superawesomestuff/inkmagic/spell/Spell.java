@@ -14,7 +14,7 @@ import java.util.Map;
  * @param marks how much of each mark's meaning the spell has: 1 is one mark of ordinary size, and below 0 is reversed
  * @param power 1 is a ring that fills a page
  * @param steadiness from 0, which veers and sputters, to 1
- * @param seconds how long it works for on a block
+ * @param seconds how long its ink lasts on a block, counting only the time it works
  * @param leanX towards the right of the drawing, from -1 to 1
  * @param leanY towards the bottom of the drawing, from -1 to 1
  */
@@ -50,9 +50,14 @@ public record Spell(List<Symbol> hearts, Map<Symbol, Float> marks, float power, 
 		float tarry = marks.getOrDefault(Symbol.TARRY, 0F);
 		// Lasting longer spreads the same strength over more time, and reversed gathers it into less.
 		power = Math.min(MOST_POWER, power * (float) Math.pow(0.85, tarry));
-		float seconds = 60 * (0.25F + 1.75F * neatness) * (float) Math.pow(2, tarry);
+		float seconds = 300 * (0.25F + 1.75F * neatness) * (float) Math.pow(2, tarry);
 		return new Spell(inkwork.hearts().stream().map(Inkwork.Sign::symbol).distinct().sorted().toList(), Map.copyOf(marks), power, steadiness, seconds,
 			weight == 0 ? 0 : leanX / weight, weight == 0 ? 0 : leanY / weight);
+	}
+
+	/** The light it gives off while it works. */
+	public int colour() {
+		return this.hearts.isEmpty() ? 0 : Substance.of(this.hearts.getFirst()).colour;
 	}
 
 	public float amount(Symbol mark) {

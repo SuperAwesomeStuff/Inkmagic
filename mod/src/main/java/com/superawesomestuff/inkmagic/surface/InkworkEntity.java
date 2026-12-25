@@ -1,0 +1,372 @@
+package com.superawesomestuff.inkmagic.surface;
+
+import com.mojang.serialization.Codec;
+import com.superawesomestuff.inkmagic.Inkmagic;
+import com.superawesomestuff.inkmagic.reading.Dot;
+import com.superawesomestuff.inkmagic.reading.Inkwork;
+import com.superawesomestuff.inkmagic.reading.InkworkReader;
+import com.superawesomestuff.inkmagic.reading.Ring;
+import com.superawesomestuff.inkmagic.reading.Stroke;
+import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Origin;
+import com.superawesomestuff.inkmagic.spell.Spell;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One drawing on the side of some blocks. It owns all its ink, however many blocks that crosses, and works each spell in it for
+ * as long as that spell's ring is closed and the ink lasts.
+ */
+public class InkworkEntity extends Entity {
+	/** From the block it was started on, in blocks. Big enough for a ring with a radius of 3. */
+	private static final float FURTHEST = 7;
+	private static final int TICKS_BETWEEN_CASTS = 10, TICKS_BETWEEN_SOUNDS = 60, TICKS_BETWEEN_CHECKS = 20;
+	/** How often rain takes a drop's width of ink, for each check, and how wide that is in blocks. */
+	private static final float RAIN = 0.25F, DROP = 0.12F;
+	private static final EntityDataAccessor<Integer> GLOW = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Byte> FADED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BYTE);
+	private static final EntityDataAccessor<Boolean> WAXED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BOOLEAN);
+
+	private record Working(Ring ring, Spell spell) {
+	}
+
+	private Surface surface = new Surface(BlockPos.ZERO, Direction.UP);
+	private List<Stroke> strokes = List.of();
+	private @Nullable UUID scribe;
+	/** How much of the ink is used up, from 0 to 1. Only working wears it. */
+	private float worn;
+	private List<Working> spells = List.of();
+	/** How long it has worked without a break, in ticks. */
+	private int working;
+	/** The ink has changed since players were last sent it, and since it was last read. */
+	private boolean unsent = true, unread = true;
+	private boolean reading;
+
+	public InkworkEntity(EntityType<? extends InkworkEntity> type, Level level) {
+		super(type, level);
+		this.noPhysics = true;
+	}
+
+	static InkworkEntity start(ServerLevel level, Surface surface, Stroke stroke, ServerPlayer scribe) {
+		InkworkEntity inkwork = new InkworkEntity(Surfaces.INKWORK, level);
+		inkwork.surface = surface;
+		inkwork.scribe = scribe.getUUID();
+		inkwork.strokes = List.of(stroke);
+		inkwork.setPos(surface.toWorld(new Dot(0.5F, 0.5F)));
+		return inkwork;
+	}
+
+	public Surface surface() {
+		return this.surface;
+	}
+
+	public List<Stroke> strokes() {
+		return this.strokes;
+	}
+
+	/** The colour of the light it gives off, or 0 while no spell in it works. */
+	public int glow() {
+		return this.entityData.get(GLOW);
+	}
+
+	/** From 0 for fresh ink to 1. */
+	public float faded() {
+		return this.entityData.get(FADED) / 100F;
+	}
+
+	public boolean isWaxed() {
+		return this.entityData.get(WAXED);
+	}
+
+	void wax() {
+		this.entityData.set(WAXED, true);
+	}
+
+	/** On the client, when the server sends it. */
+	public void show(Surface surface, List<Stroke> strokes) {
+		this.surface = surface;
+		this.setStrokes(strokes);
+	}
+
+	/** Whether a line on a surface level with this one touches the box around the ink, or comes this close to it. */
+	boolean isNear(Surface surface, Stroke stroke, float distance) {
+		AABB box = this.getBoundingBox().inflate(distance);
+		return stroke.dots().stream().anyMatch(dot -> box.contains(surface.toWorld(dot))) || box.intersects(box(surface, List.of(stroke)));
+	}
+
+	/** Whether these drawings and a line fit in one. */
+	static boolean canHold(List<InkworkEntity> joined, Surface surface, Stroke stroke) {
+		Surface into = joined.isEmpty() ? surface : joined.getFirst().surface;
+		List<Stroke> all = new ArrayList<>(List.of(moved(stroke, surface, into)));
+		joined.forEach(inkwork -> inkwork.strokes.forEach(ink -> all.add(moved(ink, inkwork.surface, into))));
+		return all.size() <= InkworkReader.MOST_STROKES_READ && InkStrokes.dots(all) <= InkworkReader.MOST_DOTS_READ
+			&& all.stream().flatMap(ink -> ink.dots().stream()).allMatch(dot -> Math.abs(dot.x()) < FURTHEST && Math.abs(dot.y()) < FURTHEST);
+	}
+
+	/**
+	 * Adds a line, and any other drawings that it joins to this one. Whoever draws last answers for the spell, because the last
+	 * line is the one that sets it off.
+	 */
+	void draw(Surface surface, Stroke stroke, List<InkworkEntity> others, ServerPlayer scribe) {
+		List<Stroke> strokes = new ArrayList<>(this.strokes);
+		float used = this.worn * InkStrokes.dots(this.strokes);
+		boolean waxed = this.isWaxed();
+		for (InkworkEntity other : others) {
+			other.strokes.forEach(ink -> strokes.add(moved(ink, other.surface, this.surface)));
+			used += other.worn * InkStrokes.dots(other.strokes);
+			waxed &= other.isWaxed();
+			other.discard();
+		}
+		strokes.add(moved(stroke, surface, this.surface));
+		// Fresh ink only makes up for its own share, so mending a small gap doesn't renew the whole drawing.
+		this.setWorn(used / InkStrokes.dots(strokes));
+		this.entityData.set(WAXED, waxed);
+		this.scribe = scribe.getUUID();
+		this.setStrokes(strokes);
+	}
+
+	/** Takes away the ink this close to a line, and leaves the rest of each stroke. */
+	void rub(Surface surface, Stroke along, float distance) {
+		Stroke here = moved(along, surface, this.surface);
+		this.keepOnly(dot -> here.dots().stream().allMatch(rubbed -> rubbed.distanceTo(dot) > distance));
+	}
+
+	private static Stroke moved(Stroke stroke, Surface from, Surface to) {
+		return from.equals(to) ? stroke : new Stroke(stroke.dots().stream().map(dot -> to.toDot(from.toWorld(dot))).toList());
+	}
+
+	private void keepOnly(Predicate<Dot> keep) {
+		List<Stroke> left = new ArrayList<>();
+		for (Stroke stroke : this.strokes) {
+			List<Dot> piece = new ArrayList<>();
+			for (Dot dot : stroke.dots()) {
+				if (keep.test(dot)) {
+					piece.add(dot);
+				} else {
+					addPiece(left, piece);
+					piece = new ArrayList<>();
+				}
+			}
+			addPiece(left, piece);
+		}
+		if (!left.equals(this.strokes)) {
+			// Pieces can outnumber what a drawing may hold. The shortest are the ones nobody will miss.
+			left.sort((a, b) -> Float.compare(b.length(), a.length()));
+			this.setStrokes(left.subList(0, Math.min(left.size(), InkworkReader.MOST_STROKES_READ)));
+		}
+	}
+
+	private static void addPiece(List<Stroke> strokes, List<Dot> piece) {
+		if (piece.size() > 1) {
+			strokes.add(new Stroke(piece));
+		}
+	}
+
+	private void setStrokes(List<Stroke> strokes) {
+		this.strokes = List.copyOf(strokes);
+		this.unsent = this.unread = true;
+		this.setPos(this.position());
+	}
+
+	private void setWorn(float worn) {
+		this.worn = worn;
+		this.entityData.set(FADED, (byte) (worn * 100));
+	}
+
+	ShowInkwork packet() {
+		return new ShowInkwork(this.getId(), this.surface, this.strokes);
+	}
+
+	@Override
+	public void tick() {
+		if (!(this.level() instanceof ServerLevel level)) {
+			return;
+		}
+		if ((level.getGameTime() + this.getId()) % TICKS_BETWEEN_CHECKS == 0) {
+			this.weather(level);
+		}
+		if (this.strokes.isEmpty()) {
+			this.discard();
+			return;
+		}
+		if (this.unsent) {
+			this.unsent = false;
+			ShowInkwork packet = this.packet();
+			for (ServerPlayer player : PlayerLookup.tracking(this)) {
+				ServerPlayNetworking.send(player, packet);
+			}
+		}
+		if (this.unread) {
+			// What the old ink said no longer counts, even while the new ink is being read.
+			this.spells = List.of();
+			this.read(level);
+		}
+		this.work(level);
+	}
+
+	/** One reading at a time. If the ink changes meanwhile, it's read again afterwards. */
+	private void read(ServerLevel level) {
+		if (this.reading) {
+			return;
+		}
+		this.reading = true;
+		this.unread = false;
+		List<Stroke> strokes = this.strokes;
+		CompletableFuture.supplyAsync(() -> InkworkReader.read(strokes), Util.backgroundExecutor()).whenCompleteAsync((inkworks, error) -> {
+			this.reading = false;
+			if (error != null) {
+				Inkmagic.LOGGER.error("Couldn't read a drawing at {}", this.blockPosition(), error);
+			} else if (!this.unread) {
+				this.spells = inkworks.stream().map(inkwork -> new Working(inkwork.ring(), Spell.of(inkwork, inkwork.ring().radius()))).toList();
+			}
+		}, level.getServer());
+	}
+
+	private void work(ServerLevel level) {
+		List<Working> closed = this.spells.stream().filter(spell -> this.isClosed(level, spell.ring)).toList();
+		this.entityData.set(GLOW, closed.stream().mapToInt(spell -> spell.spell.colour()).filter(colour -> colour != 0).findFirst().orElse(0));
+		if (closed.isEmpty()) {
+			this.working = 0;
+			return;
+		}
+		if (this.working % TICKS_BETWEEN_CASTS == 0) {
+			for (Working spell : closed) {
+				Casting.cast(spell.spell, this.origin(level, spell.ring), this.working % TICKS_BETWEEN_SOUNDS == 0);
+			}
+		}
+		this.working++;
+		this.setWorn(this.worn + (float) closed.stream().mapToDouble(spell -> 1 / (20 * spell.spell.seconds())).max().orElseThrow());
+		if (this.worn >= 1) {
+			this.discard();
+			return;
+		}
+		for (Working spell : closed) {
+			if (spell.spell.hearts().isEmpty()) {
+				// An empty ring lets go at once and takes its ink with it.
+				this.keepOnly(dot -> dot.distanceTo(spell.ring.centre()) > spell.ring.radius() * 1.2F);
+			}
+		}
+	}
+
+	/** A powered block under the gap carries the ring across it. */
+	private boolean isClosed(ServerLevel level, Ring ring) {
+		return ring.closed() || level.hasNeighborSignal(this.surface.under(
+			new Dot(ring.centre().x() + ring.radius() * (float) Math.cos(ring.gapAt()), ring.centre().y() + ring.radius() * (float) Math.sin(ring.gapAt()))));
+	}
+
+	private Origin origin(ServerLevel level, Ring ring) {
+		ServerPlayer caster = this.scribe == null ? null : level.getServer().getPlayerList().getPlayer(this.scribe);
+		// Someone in another world can't answer for what happens here.
+		return new Origin(level, caster != null && caster.level() == level ? caster : null, this.surface.toWorld(ring.centre()),
+			this.surface.out(), this.surface.right(), this.surface.down(), false);
+	}
+
+	/** Ink goes with the block it's on, and with water unless it's waxed. Blocks that aren't loaded are taken to be there. */
+	private void weather(ServerLevel level) {
+		Map<BlockPos, Boolean> held = new HashMap<>();
+		this.keepOnly(dot -> held.computeIfAbsent(this.surface.under(dot), under -> !level.isLoaded(under)
+			|| Surfaces.holdsInk(level, under, this.surface.face()) && (this.isWaxed() || level.getFluidState(under.relative(this.surface.face())).isEmpty())));
+		if (!this.isWaxed() && !this.strokes.isEmpty() && this.random.nextFloat() < RAIN) {
+			List<Dot> dots = Util.getRandom(this.strokes, this.random).dots();
+			Dot drop = Util.getRandom(dots, this.random);
+			if (level.isRainingAt(this.surface.under(drop).relative(this.surface.face()))) {
+				this.rub(this.surface, new Stroke(List.of(drop)), DROP);
+			}
+		}
+	}
+
+	private static AABB box(Surface surface, List<Stroke> strokes) {
+		Vec3 low = null, high = null;
+		for (Stroke stroke : strokes) {
+			for (Dot dot : stroke.dots()) {
+				Vec3 at = surface.toWorld(dot);
+				low = low == null ? at : new Vec3(Math.min(low.x, at.x), Math.min(low.y, at.y), Math.min(low.z, at.z));
+				high = high == null ? at : new Vec3(Math.max(high.x, at.x), Math.max(high.y, at.y), Math.max(high.z, at.z));
+			}
+		}
+		return new AABB(low, high).inflate(0.02);
+	}
+
+	@Override
+	protected AABB makeBoundingBox(Vec3 position) {
+		// Called by the parent's constructor, before there are strokes.
+		return this.strokes == null || this.strokes.isEmpty() ? super.makeBoundingBox(position) : box(this.surface, this.strokes);
+	}
+
+	/** In front of the ink. Its own place is on the edge of the block, which is dark inside. */
+	@Override
+	public Vec3 getLightProbePosition(float partialTick) {
+		return Vec3.atCenterOf(this.surface.origin().relative(this.surface.face()));
+	}
+
+	@Override
+	protected void defineSynchedData(SynchedEntityData.Builder data) {
+		data.define(GLOW, 0);
+		data.define(FADED, (byte) 0);
+		data.define(WAXED, false);
+	}
+
+	@Override
+	protected void readAdditionalSaveData(ValueInput in) {
+		this.surface = in.read("surface", Surface.CODEC).orElse(this.surface);
+		this.scribe = in.read("scribe", UUIDUtil.CODEC).orElse(null);
+		this.setWorn(in.read("worn", Codec.floatRange(0, 1)).orElse(0F));
+		this.entityData.set(WAXED, in.read("waxed", Codec.BOOL).orElse(false));
+		this.setStrokes(in.read("strokes", InkStrokes.CODEC).orElse(List.of()));
+	}
+
+	@Override
+	protected void addAdditionalSaveData(ValueOutput out) {
+		out.store("version", Codec.INT, InkworkReader.VERSION);
+		out.store("surface", Surface.CODEC, this.surface);
+		out.store("strokes", InkStrokes.CODEC, this.strokes);
+		out.storeNullable("scribe", UUIDUtil.CODEC, this.scribe);
+		out.store("worn", Codec.FLOAT, this.worn);
+		out.store("waxed", Codec.BOOL, this.isWaxed());
+	}
+
+	@Override
+	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+		return false;
+	}
+
+	@Override
+	public boolean ignoreExplosion(Explosion explosion) {
+		return true;
+	}
+
+	@Override
+	public void push(double x, double y, double z) {
+	}
+
+	@Override
+	protected boolean repositionEntityAfterLoad() {
+		return false;
+	}
+}

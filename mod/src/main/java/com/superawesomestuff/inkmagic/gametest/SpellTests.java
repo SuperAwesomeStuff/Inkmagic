@@ -263,7 +263,7 @@ public class SpellTests {
 	}
 
 	private static Spell read(List<Stroke> drawing, float radius) {
-		return Spell.of(InkworkReader.read(drawing).orElseThrow(), radius);
+		return Spell.of(InkworkReader.read(drawing).getFirst(), radius);
 	}
 
 	private static void cast(GameTestHelper helper, List<Stroke> drawing) {
@@ -272,6 +272,6 @@ public class SpellTests {
 
 	private static Origin origin(GameTestHelper helper, ServerPlayer caster) {
 		Vec3 at = helper.absoluteVec(new Vec3(1, 2.5, 4.5));
-		return new Origin(helper.getLevel(), caster, at, new Vec3(1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, -1, 0));
+		return new Origin(helper.getLevel(), caster, at, new Vec3(1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, -1, 0), true);
 	}
 }

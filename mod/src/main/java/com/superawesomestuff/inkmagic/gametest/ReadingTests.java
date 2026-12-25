@@ -162,6 +162,19 @@ public class ReadingTests {
 	}
 
 	@GameTest
+	public void ringsApartAreReadApart(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>(Drawings.spell(Symbol.EMBER, Drawings.Mark.out(Symbol.LANCE)));
+		for (Stroke stroke : Drawings.spell(Symbol.TIDE)) {
+			strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(250 + dot.x() / 2, dot.y() / 2)).toList()));
+		}
+		List<Inkwork> inkworks = InkworkReader.read(strokes);
+		helper.assertTrue(inkworks.size() == 2 && inkworks.get(0).hearts().getFirst().symbol() == Symbol.EMBER && inkworks.get(0).marks().size() == 1
+			&& inkworks.get(1).hearts().getFirst().symbol() == Symbol.TIDE && inkworks.get(1).marks().isEmpty() && inkworks.stream().allMatch(inkwork -> inkwork.blots().isEmpty()),
+			"Read " + inkworks);
+		helper.succeed();
+	}
+
+	@GameTest
 	public void inkWithoutARingSaysNothing(GameTestHelper helper) {
 		helper.assertTrue(InkworkReader.read(symbol(Symbol.EMBER, 0, 0, 0.5, 0)).isEmpty(), "A symbol alone isn't a ring");
 		helper.assertTrue(InkworkReader.read(List.of(arc(0, Math.PI))).isEmpty(), "Half a circle isn't a ring");
@@ -176,6 +189,6 @@ public class ReadingTests {
 		for (List<Stroke> part : parts) {
 			strokes.addAll(part);
 		}
-		return InkworkReader.read(strokes).orElseThrow(() -> helper.assertionException("No ring was found"));
+		return InkworkReader.read(strokes).stream().findFirst().orElseThrow(() -> helper.assertionException("No ring was found"));
 	}
 }

@@ -8,6 +8,7 @@ import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -73,18 +74,14 @@ public final class Pages {
 		}
 		player.level().playSound(null, player, SoundEvents.INK_SAC_USE, SoundSource.PLAYERS, 0.5F, 1.4F);
 		// Closing the ring casts the spell, so a page saved with a whole ring goes off at once.
-		read(player, after, inkwork -> {
-			if (inkwork.ring().closed()) {
-				cast(player, drawn, inkwork);
-			}
-		});
+		read(player, after, inkworks -> cast(player, drawn, inkworks.stream().filter(inkwork -> inkwork.ring().closed()).toList()));
 	}
 
-	/** Draws the last of the ring and lets the spell go. */
+	/** Draws the last of every ring and lets the spells go. */
 	public static void finish(ServerPlayer player, ItemStack page) {
 		PageDrawing drawing = page.get(InkItems.DRAWING);
 		if (drawing != null) {
-			read(player, drawing, inkwork -> cast(player, page, inkwork));
+			read(player, drawing, inkworks -> cast(player, page, inkworks));
 		}
 	}
 
@@ -92,19 +89,23 @@ public final class Pages {
 	 * One at a time for each player, and the latest request waits. Reading is slow enough that anyone who kept asking could
 	 * hold up the whole server. Only used on the server thread.
 	 */
-	private static void read(ServerPlayer player, PageDrawing drawing, Consumer<Inkwork> then) {
+	private static void read(ServerPlayer player, PageDrawing drawing, Consumer<List<Inkwork>> then) {
 		if (WAITING.containsKey(player.getUUID())) {
 			WAITING.put(player.getUUID(), Optional.of(() -> read(player, drawing, then)));
 			return;
 		}
 		WAITING.put(player.getUUID(), Optional.empty());
-		CompletableFuture.supplyAsync(() -> InkworkReader.read(drawing.strokes()), Util.backgroundExecutor()).whenCompleteAsync((inkwork, error) -> {
+		CompletableFuture.supplyAsync(() -> InkworkReader.read(drawing.strokes()), Util.backgroundExecutor()).whenCompleteAsync((inkworks, error) -> {
 			Optional<Runnable> next = WAITING.remove(player.getUUID());
 			try {
 				if (error != null) {
 					throw error;
 				}
-				inkwork.ifPresentOrElse(then, () -> player.sendOverlayMessage(Component.translatable("inkmagic.page.no_ring")));
+				if (inkworks.isEmpty()) {
+					player.sendOverlayMessage(Component.translatable("inkmagic.page.no_ring"));
+				} else {
+					then.accept(inkworks);
+				}
 			} catch (Throwable problem) {
 				Inkmagic.LOGGER.error("Couldn't read or cast a drawing", problem);
 			} finally {
@@ -113,12 +114,14 @@ public final class Pages {
 		}, player.level().getServer());
 	}
 
-	private static void cast(ServerPlayer player, ItemStack page, Inkwork inkwork) {
+	private static void cast(ServerPlayer player, ItemStack page, List<Inkwork> inkworks) {
 		// The player may have thrown the page away or used it already while it was being read.
-		if (!player.isAlive() || player.isSpectator() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page)) {
+		if (inkworks.isEmpty() || !player.isAlive() || player.isSpectator() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page)) {
 			return;
 		}
 		page.shrink(1);
-		Casting.cast(Spell.of(inkwork, inkwork.ring().radius() * PageDrawing.BLOCKS), Origin.inHand(player));
+		for (Inkwork inkwork : inkworks) {
+			Casting.cast(Spell.of(inkwork, inkwork.ring().radius() * PageDrawing.BLOCKS), Origin.inHand(player));
+		}
 	}
 }

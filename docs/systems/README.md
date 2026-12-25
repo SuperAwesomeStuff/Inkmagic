@@ -5,3 +5,4 @@ What the mod does now, one page per system. Anything not listed is vanilla. What
 - [Reading a drawing](reading.md): how ink becomes a ring, a heart and marks.
 - [Spells](spells.md): what hearts and marks do, and how strong a spell is.
 - [Pages](pages.md): drawing on paper, casting from it, and ink.
+- [Drawing on blocks](surfaces.md): spells on walls and floors, redstone, and what washes them off.

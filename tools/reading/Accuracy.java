@@ -93,13 +93,13 @@ class Accuracy {
 		if (!InkworkReader.read(again).equals(read)) {
 			return "changed by the order of strokes";
 		}
-		if (read.get().ring().closed() != closed) {
+		if (read.getFirst().ring().closed() != closed) {
 			return closed ? "closed ring read as open" : "open ring read as closed";
 		}
-		if (read.get().hearts().size() != 1 || read.get().hearts().getFirst().symbol() != heart) {
+		if (read.getFirst().hearts().size() != 1 || read.getFirst().hearts().getFirst().symbol() != heart) {
 			return "heart wrong";
 		}
-		List<String> got = new ArrayList<>(read.get().marks().stream().map(s -> s.symbol() + (s.reversed() ? "-" : "+")).toList());
+		List<String> got = new ArrayList<>(read.getFirst().marks().stream().map(s -> s.symbol() + (s.reversed() ? "-" : "+")).toList());
 		Collections.sort(expected);
 		Collections.sort(got);
 		if (got.equals(expected)) {

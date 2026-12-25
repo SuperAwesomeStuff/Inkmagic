@@ -1,12 +1,12 @@
 # Reading a drawing
 
-How the mod turns ink into an *inkwork*. It's used by [pages](pages.md). Words in *italics* are in the [glossary](../../GLOSSARY.md).
+How the mod turns ink into an *inkwork*. It's used by [pages](pages.md) and [drawing on blocks](surfaces.md). Words in *italics* are in the [glossary](../../GLOSSARY.md).
 
 The code is in `mod/src/main/java/com/superawesomestuff/inkmagic/reading/`. It's plain Java that knows nothing about Minecraft, so it can be measured without starting the game.
 
 ## What it reads
 
-- **Ring.** The biggest circle in the drawing, in any number of strokes. A short stroke belongs to it only if both its ends touch other parts of the ring, so a mark near a gap can't close it. At least 60% of the circle has to be there. It's closed if its widest gap is under about 7 degrees.
+- **Ring.** The biggest circle in the drawing, in any number of strokes. What is left outside it is read again, for up to four separate rings. A short stroke belongs to it only if both its ends touch other parts of the ring, so a mark near a gap can't close it. At least 60% of the circle has to be there. It's closed if its widest gap is under about 7 degrees.
 - **Hearts and marks.** Strokes inside the ring are grouped into symbols. A symbol centred within 0.4 ring radii of the middle is read as a *heart*, and any other as a *mark*.
 - **Direction.** Hearts are read at any rotation. A mark's direction is kept, and one that points at the heart is *reversed*.
 - **Blots.** Strokes that aren't clearly one symbol: a plain line, cross or circle, or ink that is too far from every symbol, nearly as close to a second one, or too much or too little for its size.

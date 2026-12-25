@@ -30,7 +30,7 @@ public record Stroke(List<Dot> dots) {
 		return ORDER.compare(this, reversed) <= 0 ? this : reversed;
 	}
 
-	float length() {
+	public float length() {
 		float length = 0;
 		for (int i = 1; i < this.dots.size(); i++) {
 			length += this.dots.get(i - 1).distanceTo(this.dots.get(i));

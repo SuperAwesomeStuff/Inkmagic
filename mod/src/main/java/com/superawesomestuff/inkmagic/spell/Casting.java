@@ -34,6 +34,11 @@ public final class Casting {
 	}
 
 	public static void cast(Spell spell, Origin origin) {
+		cast(spell, origin, true);
+	}
+
+	/** @param loud a spell that works for minutes would drown out and hide everything if each casting made a sound and a cloud */
+	public static void cast(Spell spell, Origin origin, boolean loud) {
 		ServerLevel level = origin.level();
 		if (spell.hearts().isEmpty()) {
 			pop(origin);
@@ -46,13 +51,12 @@ public final class Casting {
 		boolean soft = spell.amount(Symbol.HUSH) > 0;
 		for (Entity entity : level.getEntities((Entity) null, reach.box(), entity -> canTouch(origin, entity))) {
 			Vec3 middle = entity.getBoundingBox().getCenter();
-			// The caster holds the page, so a spell never starts by hitting them.
-			if (reach.contains(middle) && !(entity == origin.caster() && spell.amount(Symbol.BLOOM) == 0 && spell.amount(Symbol.LOFT) == 0)) {
+			if (reach.contains(middle) && !(origin.held() && entity == origin.caster() && spell.amount(Symbol.BLOOM) == 0 && spell.amount(Symbol.LOFT) == 0)) {
 				touch(spell, substances, origin, reach, aim, entity, middle, soft);
 			}
 		}
 		changeBlocks(spell, substances, origin, reach, soft);
-		show(substances, origin, reach, spell.power());
+		show(substances, origin, reach, spell.power(), loud);
 	}
 
 	/** A ring with nothing in it lets go of its magic at once: a harmless push. */
@@ -172,7 +176,7 @@ public final class Casting {
 		};
 	}
 
-	private static void show(List<Substance> substances, Origin origin, Reach reach, float power) {
+	private static void show(List<Substance> substances, Origin origin, Reach reach, float power, boolean loud) {
 		ServerLevel level = origin.level();
 		Vec3 line = reach.to().subtract(reach.from());
 		int steps = 1 + (int) line.length();
@@ -183,9 +187,11 @@ public final class Casting {
 				if (i < steps && at.distanceTo(origin.at()) < CLEAR_VIEW) {
 					continue;
 				}
-				level.sendParticles(substance.particle, at.x, at.y, at.z, 6 + Math.round(4 * power), spread, spread, spread, 0.02);
+				level.sendParticles(substance.particle, at.x, at.y, at.z, Math.round((6 + 4 * power) / (loud ? 1 : 3)), spread, spread, spread, 0.02);
 			}
-			level.playSound(null, reach.from().x, reach.from().y, reach.from().z, substance.sound, SoundSource.PLAYERS, 0.7F, 1.2F - 0.08F * power);
+			if (loud) {
+				level.playSound(null, reach.from().x, reach.from().y, reach.from().z, substance.sound, SoundSource.PLAYERS, 0.7F, 1.2F - 0.08F * power);
+			}
 		}
 	}
 }
