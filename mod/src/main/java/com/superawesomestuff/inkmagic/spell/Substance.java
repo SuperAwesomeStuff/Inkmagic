@@ -8,8 +8,10 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageSources;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -18,8 +20,8 @@ import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BaseFireBlock;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -39,7 +41,8 @@ enum Substance {
 		@Override
 		void touch(ServerLevel level, BlockPos pos, BlockState state, BlockChanges changes, boolean soft) {
 			if (state.is(Blocks.ICE) || state.is(Blocks.FROSTED_ICE)) {
-				changes.turn(pos, Blocks.WATER.defaultBlockState());
+				boolean evaporates = level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos);
+				changes.turn(pos, (evaporates ? Blocks.AIR : Blocks.WATER).defaultBlockState());
 			} else if (state.is(Blocks.SNOW)) {
 				changes.turn(pos, Blocks.AIR.defaultBlockState());
 			} else if (!soft && state.isAir() && BaseFireBlock.canBePlacedAt(level, pos, Direction.UP)) {
@@ -49,7 +52,7 @@ enum Substance {
 
 		@Override
 		DamageSource harm(DamageSources sources, Entity by) {
-			return sources.inFire();
+			return sources.source(DamageTypes.IN_FIRE, by);
 		}
 	},
 	TIDE(Symbol.TIDE, ParticleTypes.SPLASH, SoundEvents.PLAYER_SPLASH, 0.6F, 0) {
@@ -118,21 +121,21 @@ enum Substance {
 
 		@Override
 		DamageSource harm(DamageSources sources, Entity by) {
-			return sources.freeze();
+			return sources.source(DamageTypes.FREEZE, by);
 		}
 	},
 	VERDURE(Symbol.VERDURE, ParticleTypes.HAPPY_VILLAGER, SoundEvents.BONE_MEAL_USE, 0, 0) {
 		@Override
 		void touch(ServerLevel level, BlockPos pos, BlockState state, BlockChanges changes, boolean soft) {
-			if (state.getBlock() instanceof net.minecraft.world.level.block.BonemealableBlock && level.getRandom().nextInt(4) == 0 && changes.touch(pos)) {
-				BoneMealItem.growCrop(new ItemStack(Items.BONE_MEAL), level, pos);
+			if (state.getBlock() instanceof BonemealableBlock && level.getRandom().nextInt(4) == 0) {
+				changes.change(pos, state, () -> BoneMealItem.growCrop(new ItemStack(Items.BONE_MEAL), level, pos));
 			}
 		}
 	},
 	VOLT(Symbol.VOLT, ParticleTypes.ELECTRIC_SPARK, SoundEvents.TRIDENT_THUNDER.value(), 0.3F, 2) {
 		@Override
 		DamageSource harm(DamageSources sources, Entity by) {
-			return sources.lightningBolt();
+			return sources.source(DamageTypes.LIGHTNING_BOLT, by);
 		}
 	};
 
@@ -165,6 +168,7 @@ enum Substance {
 	void touch(ServerLevel level, BlockPos pos, BlockState state, BlockChanges changes, boolean soft) {
 	}
 
+	/** Always names who cast it, because PvP and team rules go by that. */
 	DamageSource harm(DamageSources sources, Entity by) {
 		return sources.indirectMagic(by, by);
 	}

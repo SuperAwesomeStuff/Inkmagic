@@ -12,6 +12,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,6 +26,9 @@ public final class Casting {
 	/** How many blocks one casting may look at and change. */
 	private static final int MOST_LOOKED_AT = 4000, MOST_CHANGED = 48;
 	private static final double FASTEST = 3;
+	/** A beam shows from this far out, or its start would cover the caster's whole screen. */
+	private static final double CLEAR_VIEW = 2;
+	private static final double MOST_WAVER = Math.toRadians(35);
 
 	private Casting() {
 	}
@@ -37,7 +43,7 @@ public final class Casting {
 		Vec3 aim = waver(origin.aim(spell), spell.steadiness(), level.getRandom());
 		Reach reach = Reach.of(spell, origin.at(), aim);
 		boolean soft = spell.amount(Symbol.HUSH) > 0;
-		for (Entity entity : level.getEntities((Entity) null, reach.box(), entity -> entity.isAlive() && !entity.isSpectator())) {
+		for (Entity entity : level.getEntities((Entity) null, reach.box(), entity -> canTouch(origin, entity))) {
 			Vec3 middle = entity.getBoundingBox().getCenter();
 			// The caster holds the page, so a spell never starts by hitting them.
 			if (reach.contains(middle) && !(entity == origin.caster() && spell.amount(Symbol.BLOOM) == 0 && spell.amount(Symbol.LOFT) == 0)) {
@@ -45,12 +51,12 @@ public final class Casting {
 			}
 		}
 		changeBlocks(spell, substances, origin, reach, soft);
-		show(substances, level, reach, spell.power());
+		show(substances, origin, reach, spell.power());
 	}
 
 	/** A ring with nothing in it lets go of its magic at once: a harmless push. */
 	private static void pop(Origin origin) {
-		for (Entity entity : origin.level().getEntities(origin.caster(), AABB.ofSize(origin.at(), 4, 4, 4))) {
+		for (Entity entity : origin.level().getEntities(origin.caster(), AABB.ofSize(origin.at(), 4, 4, 4), entity -> canTouch(origin, entity))) {
 			push(entity, entity.position().subtract(origin.at()).normalize().scale(0.4));
 		}
 		Vec3 at = origin.at();
@@ -58,23 +64,36 @@ public final class Casting {
 		origin.level().playSound(null, at.x, at.y, at.z, SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, SoundSource.PLAYERS, 1, 1);
 	}
 
-	/** An unsteady spell goes off to one side, by up to about 35 degrees. */
+	/**
+	 * Not decorations, which fall off at the slightest push, and not players that the caster couldn't hit by hand.
+	 */
+	private static boolean canTouch(Origin origin, Entity entity) {
+		if (!entity.isAlive() || entity.isSpectator() || entity instanceof BlockAttachedEntity || entity instanceof ArmorStand) {
+			return false;
+		}
+		return !(entity instanceof Player player) || player == origin.caster() || origin.caster() != null && origin.caster().canHarmPlayer(player);
+	}
+
+	/** An unsteady spell goes off to one side, by up to 35 degrees. */
 	private static Vec3 waver(Vec3 aim, float steadiness, RandomSource random) {
-		double most = 0.7 * (1 - steadiness) * (1 - steadiness);
-		return aim.add((random.nextDouble() * 2 - 1) * most, (random.nextDouble() * 2 - 1) * most, (random.nextDouble() * 2 - 1) * most).normalize();
+		Vec3 aside = aim.cross(new Vec3(random.nextGaussian(), random.nextGaussian(), random.nextGaussian()));
+		if (aside.lengthSqr() < 1e-6) {
+			return aim;
+		}
+		double off = MOST_WAVER * (1 - steadiness) * (1 - steadiness) * random.nextDouble();
+		return aim.scale(Math.cos(off)).add(aside.normalize().scale(Math.sin(off)));
 	}
 
 	private static void touch(Spell spell, List<Substance> substances, Origin origin, Reach reach, Vec3 aim, Entity entity, Vec3 middle, boolean soft) {
-		float hush = spell.amount(Symbol.HUSH), force = 0, harm = 0;
+		float hush = spell.amount(Symbol.HUSH), force = 0;
 		for (Substance substance : substances) {
 			substance.touch(entity, spell.power(), soft);
 			force += substance.force;
-			harm += substance.harm;
-		}
-		if (!soft && harm > 0 && entity instanceof LivingEntity && origin.caster() != null) {
-			Substance hardest = substances.stream().max(Comparator.comparingDouble(substance -> substance.harm)).orElseThrow();
-			float damage = harm * spell.power() * (1 - 0.25F * hush);
-			entity.hurtServer(origin.level(), hardest.harm(origin.level().damageSources(), origin.caster()), damage);
+			if (!soft && substance.harm > 0 && entity instanceof LivingEntity && origin.caster() != null) {
+				// Each heart hurts in its own way, so the pause after one hit mustn't swallow the next.
+				entity.setInvulnerableTime(0);
+				entity.hurtServer(origin.level(), substance.harm(origin.level().damageSources(), origin.caster()), substance.harm * spell.power() * (1 - 0.25F * hush));
+			}
 		}
 		Vec3 fromLine = middle.subtract(reach.nearestOnLine(middle));
 		Vec3 outward = fromLine.lengthSqr() < 1e-4 ? Vec3.ZERO : fromLine.normalize();
@@ -111,7 +130,7 @@ public final class Casting {
 					.ifPresent(block -> changes.fill(pos, block.defaultBlockState()));
 				continue;
 			}
-			if (lattice < 0 && substances.stream().anyMatch(substance -> state.is(solid(substance)))) {
+			if (lattice < 0 && !soft && substances.stream().anyMatch(substance -> state.is(solid(substance)))) {
 				changes.breakUp(pos, 1);
 				continue;
 			}
@@ -149,13 +168,17 @@ public final class Casting {
 		};
 	}
 
-	private static void show(List<Substance> substances, ServerLevel level, Reach reach, float power) {
+	private static void show(List<Substance> substances, Origin origin, Reach reach, float power) {
+		ServerLevel level = origin.level();
 		Vec3 line = reach.to().subtract(reach.from());
 		int steps = 1 + (int) line.length();
 		for (Substance substance : substances) {
 			for (int i = 0; i < steps; i++) {
 				Vec3 at = reach.from().add(line.scale((double) i / steps));
 				double spread = reach.width() / 2;
+				if (steps > 1 && at.distanceTo(origin.at()) < CLEAR_VIEW) {
+					continue;
+				}
 				level.sendParticles(substance.particle, at.x, at.y, at.z, 6 + Math.round(4 * power), spread, spread, spread, 0.02);
 			}
 			level.playSound(null, reach.from().x, reach.from().y, reach.from().z, substance.sound, SoundSource.PLAYERS, 0.7F, 1.2F - 0.08F * power);

@@ -4,13 +4,13 @@ Drawing a spell on paper and casting it. What the spell does is in [spells](spel
 
 ## Drawing
 
-Hold a **pen** in one hand and a **page** in the other, and use either. The left button draws, the right button rubs out whole strokes, and **Undo** takes back the last one. The drawing is saved when the screen closes.
+Hold a **pen** in one hand and a **page** in the other, and use either. The left button draws, the right button rubs out whole strokes, and **Undo** takes back the last one. The screen shows how much ink is left, bottles included, and the line stops when it runs out. The drawing is saved when the screen closes, whatever closes it.
 
 - **Ring left open:** the page keeps the spell. Use it without the pen to finish the ring and cast where you look. The page is used up.
 - **Ring closed:** the spell goes off as soon as the page is saved.
 - **No ring:** the page keeps the ink and can be drawn on again. Using it says that there's no ring.
 
-The client only sends the lines. The server checks the pen, the page and the ink, then reads the drawing off its main thread.
+The client only sends the lines. The server checks the pen, the page and the ink, then reads the drawing off its main thread, one at a time for each player.
 
 ## Ink and tools
 

@@ -15,6 +15,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -58,6 +59,15 @@ public final class InkItems {
 				table.withPool(LootPool.lootPool().add(LootItem.lootTableItem(OAK_GALL)).when(LootItemRandomChanceCondition.randomChance(GALL_CHANCE)));
 			}
 		});
+	}
+
+	/** What the player's pen can draw with, counting the bottles that would refill it. */
+	public static float inkWithin(Player player) {
+		if (player.hasInfiniteMaterials()) {
+			return Float.MAX_VALUE;
+		}
+		ItemStack pen = player.getMainHandItem().is(PEN) ? player.getMainHandItem() : player.getOffhandItem();
+		return pen.getOrDefault(INK, 0F) + player.getInventory().countItem(INK_BOTTLE) * FULL_PEN;
 	}
 
 	/** Takes ink from the pen in hand, and refills it from bottles the player carries. Changes nothing if there isn't enough. */

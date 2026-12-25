@@ -10,16 +10,25 @@ import com.superawesomestuff.inkmagic.reading.Symbol;
 import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 
 /** What spells do, from the drawing to the world. Each is cast from the middle of the west side, towards the east. */
 public class SpellTests {
@@ -117,6 +126,97 @@ public class SpellTests {
 		cast(helper, Drawings.ring(0));
 		helper.assertTrue(pig.getDeltaMovement().horizontalDistance() > 0.1 && pig.getHealth() == pig.getMaxHealth(), "Should push without harm");
 		helper.succeed();
+	}
+
+	@GameTest
+	public void decorationsStayOnTheWall(GameTestHelper helper) {
+		BlockPos wall = new BlockPos(3, 2, 5);
+		helper.setBlock(wall, Blocks.STONE);
+		ItemFrame frame = new ItemFrame(helper.getLevel(), helper.absolutePos(wall.north()), Direction.NORTH);
+		helper.getLevel().addFreshEntity(frame);
+		cast(helper, spell(Symbol.GALE, out(Symbol.LANCE), out(Symbol.BLOOM), out(Symbol.LANCE), out(Symbol.BLOOM)));
+		helper.assertTrue(frame.isAlive(), "A gust shouldn't knock an item frame down");
+		helper.succeed();
+	}
+
+	/** Teams stand in for the PvP setting, which is one for the whole test server. The game checks both in the same place. */
+	@GameTest
+	public void spellsSpareWhoeverTheCasterCantHit(GameTestHelper helper) {
+		ServerPlayer caster = helper.makeMockServerPlayerInLevel(), friend = helper.makeMockServerPlayerInLevel();
+		friend.setGameMode(GameType.SURVIVAL);
+		friend.snapTo(helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
+		Scoreboard scoreboard = helper.getLevel().getScoreboard();
+		PlayerTeam team = scoreboard.addPlayerTeam("inkmagic_test");
+		team.setAllowFriendlyFire(false);
+		scoreboard.addPlayerToTeam(caster.getScoreboardName(), team);
+		scoreboard.addPlayerToTeam(friend.getScoreboardName(), team);
+		try {
+			for (Symbol heart : new Symbol[] {Symbol.EMBER, Symbol.LOAM, Symbol.RIME, Symbol.VOLT, Symbol.GALE}) {
+				Casting.cast(read(spell(heart, out(Symbol.LANCE), out(Symbol.LANCE)), PAGE), origin(helper, caster));
+				helper.assertTrue(friend.getHealth() == friend.getMaxHealth() && !friend.isOnFire() && friend.getTicksFrozen() == 0
+					&& friend.getActiveEffects().isEmpty() && friend.getDeltaMovement().horizontalDistance() < 0.01, heart + " touched a team mate");
+			}
+		} finally {
+			scoreboard.removePlayerTeam(team);
+			caster.discard();
+			friend.discard();
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void everyHeartInAMixDoesItsPart(GameTestHelper helper) {
+		Blaze blaze = helper.spawnWithNoFreeWill(EntityTypes.BLAZE, new BlockPos(4, 2, 4));
+		List<Stroke> mix = new ArrayList<>(Drawings.ring(0));
+		mix.addAll(Drawings.symbol(Symbol.EMBER, -0.25, 0, 0.35, 0));
+		mix.addAll(Drawings.symbol(Symbol.RIME, 0.25, 0, 0.35, 0));
+		mix.addAll(Drawings.symbol(Symbol.LANCE, 0, -0.7, 0.3, 0));
+		mix.addAll(Drawings.symbol(Symbol.LANCE, 0, 0.7, 0.3, Math.PI));
+		Spell spell = read(mix, PAGE);
+		helper.assertTrue(spell.hearts().equals(List.of(Symbol.EMBER, Symbol.RIME)), "Should have two hearts: " + spell);
+		cast(helper, mix);
+		helper.assertTrue(blaze.getHealth() < blaze.getMaxHealth(), "Rime should hurt a blaze even beside ember");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void lightCanBeTakenAwayAgain(GameTestHelper helper) {
+		BlockPos ahead = new BlockPos(3, 2, 4);
+		cast(helper, spell(Symbol.GLOW, out(Symbol.LANCE), out(Symbol.LATTICE), out(Symbol.LANCE), out(Symbol.LATTICE)));
+		helper.assertBlockPresent(Blocks.LIGHT, ahead);
+		cast(helper, spell(Symbol.GLOW, out(Symbol.LANCE), in(Symbol.LATTICE), out(Symbol.LANCE), in(Symbol.LATTICE)));
+		helper.assertBlockPresent(Blocks.AIR, ahead);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void hushAlsoStopsBreaking(GameTestHelper helper) {
+		BlockPos ahead = new BlockPos(3, 2, 4);
+		helper.setBlock(ahead, Blocks.MOSS_BLOCK);
+		cast(helper, spell(Symbol.VERDURE, out(Symbol.LANCE), in(Symbol.LATTICE), out(Symbol.LANCE), out(Symbol.HUSH)));
+		helper.assertBlockPresent(Blocks.MOSS_BLOCK, ahead);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aRefusedBlockEventIsObeyed(GameTestHelper helper) {
+		BlockPos water = new BlockPos(3, 2, 4), claimed = helper.absolutePos(water);
+		helper.setBlock(water, Blocks.WATER);
+		// A refusal is sent to the player, so this one needs a connection.
+		ServerPlayer caster = helper.makeMockServerPlayerInLevel();
+		CLAIMED.add(claimed);
+		Casting.cast(read(spell(Symbol.RIME, out(Symbol.LANCE), out(Symbol.LANCE)), PAGE), origin(helper, caster));
+		CLAIMED.remove(claimed);
+		caster.discard();
+		helper.assertBlockPresent(Blocks.WATER, water);
+		helper.succeed();
+	}
+
+	/** Stands in for a mod that protects claims. */
+	private static final Set<BlockPos> CLAIMED = ConcurrentHashMap.newKeySet();
+
+	static {
+		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> !CLAIMED.contains(pos));
 	}
 
 	private static Pig pig(GameTestHelper helper) {

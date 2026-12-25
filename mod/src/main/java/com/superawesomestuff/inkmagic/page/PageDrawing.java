@@ -7,6 +7,7 @@ import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -34,10 +35,17 @@ public record PageDrawing(int version, List<Stroke> strokes) {
 		ByteBufCodecs.VAR_INT, PageDrawing::version,
 		ByteBufCodecs.VAR_INT.<List<Integer>>apply(ByteBufCodecs.list(InkworkReader.MOST_DOTS_READ)).map(PageDrawing::unpack, PageDrawing::pack)
 			.apply(ByteBufCodecs.list(InkworkReader.MOST_STROKES_READ)), PageDrawing::strokes,
-		PageDrawing::new);
+		PageDrawing::new).map(PageDrawing::checked, page -> page);
 
 	public PageDrawing {
 		strokes = List.copyOf(strokes);
+	}
+
+	private static PageDrawing checked(PageDrawing page) {
+		if (page.dots() > InkworkReader.MOST_DOTS_READ) {
+			throw new DecoderException("Too much ink: " + page.dots() + " dots");
+		}
+		return page;
 	}
 
 	public int dots() {

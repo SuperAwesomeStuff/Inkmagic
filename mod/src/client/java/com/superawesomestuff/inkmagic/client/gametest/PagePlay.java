@@ -8,6 +8,7 @@ import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.server.level.ServerPlayer;
@@ -44,8 +45,22 @@ final class PagePlay {
 		Symbol.LANCE.shape.forEach(stroke -> draw(context, stroke, 0, -0.68, 0.3 / 24));
 		Pixels.shoot(context, "page-" + where).shows("the ink", 1500, INK);
 
-		context.setScreen(() -> null);
-		context.waitTicks(2);
+		context.clickScreenButton("gui.done");
+		context.waitTicks(10);
+		check(server, player -> player.getMainHandItem().has(InkItems.DRAWING), "The page should be saved on the server");
+		server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY));
+		context.waitTicks(5);
+		context.getInput().pressKey(options -> options.keyUse);
+		context.waitTicks(4);
+		Pixels.shoot(context, "cast-" + where);
+		context.waitTicks(20);
+		check(server, player -> player.getMainHandItem().isEmpty(), "Using the page should cast it and use it up");
+	}
+
+	private static void check(TestServerContext server, Predicate<ServerPlayer> check, String message) {
+		if (!server.computeOnServer(s -> check.test(s.getPlayerList().getPlayers().getFirst()))) {
+			throw new AssertionError(message);
+		}
 	}
 
 	private static void draw(ClientGameTestContext context, Stroke stroke, double x, double y, double scale) {

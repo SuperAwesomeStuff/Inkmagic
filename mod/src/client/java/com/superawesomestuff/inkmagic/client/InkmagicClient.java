@@ -8,6 +8,6 @@ import net.minecraft.client.Minecraft;
 public class InkmagicClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
-		PageItem.openScreen = page -> Minecraft.getInstance().gui.setScreen(new PageScreen(page));
+		PageItem.openScreen = page -> Minecraft.getInstance().gui.setScreen(new PageScreen(page, Minecraft.getInstance().player));
 	}
 }

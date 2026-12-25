@@ -1,10 +1,12 @@
 package com.superawesomestuff.inkmagic.spell;
 
+import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -26,33 +28,41 @@ final class BlockChanges {
 	/** Puts a block where there is only air, a plant or a fluid. */
 	boolean fill(BlockPos pos, BlockState state) {
 		BlockState old = this.level.getBlockState(pos);
-		return old != state && old.canBeReplaced() && state.canSurvive(this.level, pos) && this.allowed(pos, old) && this.level.setBlockAndUpdate(pos, state);
+		return old != state && old.canBeReplaced() && state.canSurvive(this.level, pos) && this.change(pos, old, () -> this.level.setBlockAndUpdate(pos, state));
 	}
 
 	/** Turns a block without contents into another, such as water into ice. */
 	boolean turn(BlockPos pos, BlockState state) {
 		BlockState old = this.level.getBlockState(pos);
-		return old != state && this.allowed(pos, old) && this.level.setBlock(pos, state, Block.UPDATE_ALL);
+		return old != state && this.change(pos, old, () -> this.level.setBlock(pos, state, Block.UPDATE_ALL));
 	}
 
 	/** Breaks a block and drops what it drops. */
 	boolean breakUp(BlockPos pos, float hardest) {
 		BlockState old = this.level.getBlockState(pos);
-		return !old.isAir() && old.getDestroySpeed(this.level, pos) <= hardest && this.allowed(pos, old) && this.level.destroyBlock(pos, true, this.caster);
+		return !old.isAir() && old.getDestroySpeed(this.level, pos) <= hardest && this.change(pos, old, () -> this.level.destroyBlock(pos, true, this.caster));
 	}
 
-	/** Asks before something else changes the block, such as bone meal. */
-	boolean touch(BlockPos pos) {
-		return this.allowed(pos, this.level.getBlockState(pos));
-	}
-
-	private boolean allowed(BlockPos pos, BlockState old) {
-		if (this.left <= 0 || this.caster == null || !this.level.isLoaded(pos) || old.getDestroySpeed(this.level, pos) < 0 || old.hasBlockEntity()
-			|| !this.caster.mayBuild() || !this.level.mayInteract(this.caster, pos)
-			|| !PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(this.level, this.caster, pos, old, null)) {
+	/** Runs something else that changes the block, such as bone meal, if the caster may. */
+	boolean change(BlockPos pos, BlockState old, BooleanSupplier change) {
+		// Light has the hardness of bedrock, but players place and break it with nothing in the way.
+		boolean unbreakable = old.getDestroySpeed(this.level, pos) < 0 && !old.is(Blocks.LIGHT);
+		if (this.left <= 0 || this.caster == null || !this.level.isLoaded(pos) || unbreakable || old.hasBlockEntity()) {
 			return false;
 		}
+		// Refusals count too, or a spell in a claim would ask thousands of times.
 		this.left--;
-		return true;
+		if (!this.caster.mayBuild() || !this.level.mayInteract(this.caster, pos)) {
+			return false;
+		}
+		if (!PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(this.level, this.caster, pos, old, null)) {
+			PlayerBlockBreakEvents.CANCELED.invoker().onBlockBreakCanceled(this.level, this.caster, pos, old, null);
+			return false;
+		}
+		boolean changed = change.getAsBoolean();
+		if (changed) {
+			PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(this.level, this.caster, pos, old, null);
+		}
+		return changed;
 	}
 }

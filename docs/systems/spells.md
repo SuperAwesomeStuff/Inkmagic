@@ -6,7 +6,7 @@ The code is in `mod/src/main/java/com/superawesomestuff/inkmagic/spell/`. `Spell
 
 ## Hearts
 
-A *heart* sets what the magic does to whatever it reaches. Two or more hearts in one ring each do their part.
+A *heart* sets what the magic does to whatever it reaches. Two or more hearts in one ring each do their part, harm included.
 
 | Heart | Creatures | Blocks |
 | --- | --- | --- |
@@ -43,4 +43,8 @@ Several of the same mark add up, to at most six.
 
 ## What a spell may change
 
-Every block change goes through `BlockChanges`. It needs a caster, and refuses blocks that the caster couldn't change by hand, unbreakable blocks and blocks with contents. It fires the event that claim mods listen for. One casting looks at up to 4,000 blocks and changes up to 48, nearest first.
+Every block change goes through `BlockChanges`. It needs a caster, and refuses blocks that the caster couldn't change by hand, unbreakable blocks and blocks with contents. It fires the block break events that claim mods listen for. One casting looks at up to 4,000 blocks and tries to change up to 48, nearest first.
+
+## Who a spell may touch
+
+Spells skip players that the caster couldn't hit by hand, because of the PvP setting or teams. They also skip armour stands and anything that hangs on a block, such as item frames and paintings. Harm counts as the caster's.

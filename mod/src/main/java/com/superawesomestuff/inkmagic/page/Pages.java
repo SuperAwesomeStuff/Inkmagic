@@ -7,7 +7,10 @@ import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -23,6 +26,8 @@ import net.minecraft.world.item.ItemStack;
 
 /** Drawing on pages and casting from them. */
 public final class Pages {
+	private static final Set<UUID> READING = ConcurrentHashMap.newKeySet();
+
 	private Pages() {
 	}
 
@@ -44,7 +49,7 @@ public final class Pages {
 
 	public static void save(ServerPlayer player, PageDrawing drawing) {
 		Optional<InteractionHand> hand = drawingHand(player);
-		if (hand.isEmpty()) {
+		if (hand.isEmpty() || player.isSpectator()) {
 			return;
 		}
 		ItemStack held = player.getItemInHand(hand.get());
@@ -53,17 +58,16 @@ public final class Pages {
 		if (after.equals(before) || !InkItems.spendInk(player, after.inkUsed() - before.inkUsed())) {
 			return;
 		}
-		ItemStack drawn = held.copyWithCount(1);
+		ItemStack drawn = held.copyWithCount(1), rest = held.copyWithCount(held.getCount() - 1);
 		if (after.strokes().isEmpty()) {
 			drawn.remove(InkItems.DRAWING);
 		} else {
 			drawn.set(InkItems.DRAWING, after);
 		}
-		held.shrink(1);
-		if (held.isEmpty()) {
-			player.setItemInHand(hand.get(), drawn);
-		} else {
-			player.getInventory().placeItemBackInInventory(drawn, Prediction.SERVER_ONLY);
+		// The drawn page stays in the hand, so that it can be cast from there.
+		player.setItemInHand(hand.get(), drawn);
+		if (!rest.isEmpty()) {
+			player.getInventory().placeItemBackInInventory(rest, Prediction.SERVER_ONLY);
 		}
 		player.level().playSound(null, player, SoundEvents.INK_SAC_USE, SoundSource.PLAYERS, 0.5F, 1.4F);
 		// Closing the ring casts the spell, so a page saved with a whole ring goes off at once.
@@ -82,15 +86,20 @@ public final class Pages {
 		}
 	}
 
+	/** One at a time for each player. Reading is slow enough that anyone who kept asking could hold up the whole server. */
 	private static void read(ServerPlayer player, PageDrawing drawing, Consumer<Inkwork> then) {
+		if (!READING.add(player.getUUID())) {
+			return;
+		}
 		CompletableFuture.supplyAsync(() -> InkworkReader.read(drawing.strokes()), Util.backgroundExecutor())
+			.whenComplete((inkwork, error) -> READING.remove(player.getUUID()))
 			.thenAcceptAsync(inkwork -> inkwork.ifPresentOrElse(then,
 				() -> player.sendOverlayMessage(Component.translatable("inkmagic.page.no_ring"))), player.level().getServer());
 	}
 
 	private static void cast(ServerPlayer player, ItemStack page, Inkwork inkwork) {
 		// The player may have thrown the page away or used it already while it was being read.
-		if (!player.isAlive() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page)) {
+		if (!player.isAlive() || player.isSpectator() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page)) {
 			return;
 		}
 		page.shrink(1);

@@ -7,5 +7,6 @@
 	"inkmagic.page.title": "Page",
 	"inkmagic.page.undo": "Undo",
 	"inkmagic.page.no_ring": "There's no ring on this page, so nothing holds the magic",
-	"inkmagic.pen.dry": "The pen is dry. Carry a Bottle of Gall Ink to refill it"
+	"inkmagic.pen.dry": "The pen is dry. Carry a Bottle of Gall Ink to refill it",
+	"inkmagic.page.ink": "Ink: %s%%"
 }

@@ -10,6 +10,9 @@ import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import com.mojang.serialization.JsonOps;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -52,7 +55,42 @@ public class PageTests {
 		float ink = player.getOffhandItem().get(InkItems.INK);
 		helper.assertTrue(ink > InkItems.FULL_PEN / 2 && ink < InkItems.FULL_PEN, "The pen should be refilled and used: " + ink);
 		helper.assertTrue(player.getInventory().countItem(InkItems.INK_BOTTLE) == 0 && player.getInventory().countItem(Items.GLASS_BOTTLE) == 1, "The bottle should be emptied");
-		helper.assertTrue(player.getMainHandItem().getCount() == 2 && player.getInventory().countItem(InkItems.PAGE) == 3, "One page of the three should be drawn on");
+		helper.assertTrue(player.getMainHandItem().getCount() == 1 && player.getMainHandItem().has(InkItems.DRAWING) && player.getInventory().countItem(InkItems.PAGE) == 3,
+			"One page of the three should be drawn on and stay in the hand");
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void closingTheRingCastsAPageFromAStack(GameTestHelper helper) {
+		ServerPlayer player = scribe(helper, 3, InkItems.FULL_PEN);
+		Pages.save(player, page(Drawings.spell(Symbol.GLOW, out(Symbol.LANCE))));
+		helper.succeedWhen(() -> helper.assertTrue(player.getInventory().countItem(InkItems.PAGE) == 2, "The drawn page should go off and the other two stay"));
+	}
+
+	@GameTest
+	public void aPacketWithTooMuchInkIsRefused(GameTestHelper helper) {
+		List<Dot> dots = new ArrayList<>();
+		for (int i = 0; i < InkworkReader.MOST_DOTS_READ; i++) {
+			dots.add(new Dot(i % 100, 5));
+		}
+		ByteBuf buffer = Unpooled.buffer();
+		PageDrawing.STREAM_CODEC.encode(buffer, new PageDrawing(InkworkReader.VERSION, List.of(new Stroke(dots))));
+		PageDrawing.STREAM_CODEC.decode(buffer);
+		PageDrawing.STREAM_CODEC.encode(buffer, new PageDrawing(InkworkReader.VERSION, List.of(new Stroke(dots), new Stroke(dots))));
+		try {
+			PageDrawing.STREAM_CODEC.decode(buffer);
+		} catch (DecoderException refused) {
+			helper.succeed();
+			return;
+		}
+		helper.fail("Two full strokes are too much for one page");
+	}
+
+	@GameTest
+	public void spectatorsDrawNothing(GameTestHelper helper) {
+		ServerPlayer player = equip((ServerPlayer) helper.makeMockServerPlayer(GameType.SPECTATOR), 1, InkItems.FULL_PEN);
+		Pages.save(player, page(spellWithGap()));
+		helper.assertTrue(!player.getMainHandItem().has(InkItems.DRAWING), "Spectators shouldn't draw");
 		helper.succeed();
 	}
 
@@ -77,6 +115,10 @@ public class PageTests {
 	private static ServerPlayer scribe(GameTestHelper helper, int pages, float ink) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.setGameMode(GameType.SURVIVAL);
+		return equip(player, pages, ink);
+	}
+
+	private static ServerPlayer equip(ServerPlayer player, int pages, float ink) {
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(InkItems.PAGE, pages));
 		ItemStack pen = new ItemStack(InkItems.PEN);
 		pen.set(InkItems.INK, ink);
