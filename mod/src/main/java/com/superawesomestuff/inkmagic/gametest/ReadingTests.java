@@ -1,5 +1,9 @@
 package com.superawesomestuff.inkmagic.gametest;
 
+import static com.superawesomestuff.inkmagic.gametest.Drawings.arc;
+import static com.superawesomestuff.inkmagic.gametest.Drawings.ring;
+import static com.superawesomestuff.inkmagic.gametest.Drawings.symbol;
+
 import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
@@ -173,29 +177,5 @@ public class ReadingTests {
 			strokes.addAll(part);
 		}
 		return InkworkReader.read(strokes).orElseThrow(() -> helper.assertionException("No ring was found"));
-	}
-
-	private static List<Stroke> ring(double gap) {
-		return List.of(arc(0, Math.TAU - gap));
-	}
-
-	private static Stroke arc(double from, double to) {
-		return arc(from, to, 100);
-	}
-
-	private static Stroke arc(double from, double to, double radius) {
-		List<Dot> dots = new ArrayList<>();
-		for (int i = 0; i <= 60; i++) {
-			double angle = from + (to - from) * i / 60;
-			dots.add(new Dot((float) (100 + radius * Math.cos(angle)), (float) (100 + radius * Math.sin(angle))));
-		}
-		return new Stroke(dots);
-	}
-
-	/** At a place in ring radii from the centre, turned clockwise. */
-	private static List<Stroke> symbol(Symbol symbol, double x, double y, double size, double turn) {
-		double scale = size * 100 / 24, cos = Math.cos(turn) * scale, sin = Math.sin(turn) * scale;
-		return symbol.shape.stream().map(stroke -> new Stroke(stroke.dots().stream()
-			.map(d -> new Dot((float) (100 + 100 * x + d.x() * cos - d.y() * sin), (float) (100 + 100 * y + d.x() * sin + d.y() * cos))).toList())).toList();
 	}
 }

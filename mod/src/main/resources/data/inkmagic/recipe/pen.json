@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"key": {
+		"F": "minecraft:feather",
+		"S": "minecraft:stick",
+		"C": "minecraft:copper_ingot"
+	},
+	"pattern": [
+		"  F",
+		" S ",
+		"C  "
+	],
+	"result": {
+		"id": "inkmagic:pen",
+		"count": 1
+	}
+}

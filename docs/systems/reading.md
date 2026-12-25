@@ -1,6 +1,6 @@
 # Reading a drawing
 
-How the mod turns ink into an *inkwork*. Nothing in the game uses it yet. Words in *italics* are in the [glossary](../../GLOSSARY.md).
+How the mod turns ink into an *inkwork*. It's used by [pages](pages.md). Words in *italics* are in the [glossary](../../GLOSSARY.md).
 
 The code is in `mod/src/main/java/com/superawesomestuff/inkmagic/reading/`. It's plain Java that knows nothing about Minecraft, so it can be measured without starting the game.
 

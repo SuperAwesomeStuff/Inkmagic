@@ -1,0 +1,50 @@
+# Spells
+
+What a drawn spell does. How ink becomes a ring, a heart and marks is in [reading a drawing](reading.md), and how to cast one is in [pages](pages.md). Words in *italics* are in the [glossary](../../GLOSSARY.md).
+
+The code is in `mod/src/main/java/com/superawesomestuff/inkmagic/spell/`. `Spell` is worked out from the drawing alone, so the same drawing is always the same spell.
+
+## Hearts
+
+A *heart* sets what the magic does to whatever it reaches. Two or more hearts in one ring each do their part, harm included.
+
+| Heart | Creatures | Blocks |
+| --- | --- | --- |
+| Ember | Burns, thaws | Lights fires, melts ice and snow |
+| Tide | Puts out, pushes | Puts out fire, wets farmland, hardens lava |
+| Loam | Hurts, slows | Breaks blocks with a reversed Knot |
+| Gale | Pushes hard, stops a fall from hurting | Blows out fire |
+| Glow | Outlines | Leaves light with a Lattice |
+| Rime | Freezes, puts out | Freezes water, puts out fire |
+| Verdure | Nothing | Grows plants |
+| Volt | Hurts most | Nothing |
+
+## Marks
+
+| Mark | Effect | *Reversed* |
+| --- | --- | --- |
+| Lance | A beam, up to 32 blocks | The beam pulls |
+| Bloom | A wider reach that pushes outwards | Only the shell of that reach |
+| Knot | A smaller reach that pulls together | A bigger reach that pushes apart |
+| Vane | Aims the spell the way it points | The same, since it already points |
+| Loft | Lifts | Presses down |
+| Tarry | Twice as long, 15% weaker | Half as long, stronger |
+| Hush | No harm, fire or breaking, and half the push | Up to a quarter more harm for each |
+| Lattice | Fills the reach with a solid: packed mud, packed ice, moss or light | Breaks that solid |
+
+Several of the same mark add up, to at most six.
+
+## Strength, steadiness and lean
+
+- **Power** grows with the square root of the ring's radius, so each step up in size gains less. The heart's size changes it by up to a quarter. It's capped at 6, and a ring that fills a page has about 1.
+- **Steadiness** comes from *neatness*, less a tenth for each *blot*. An unsteady spell veers off by up to about 35 degrees.
+- **Lean.** Marks heavier on one side turn the spell that way.
+- **An empty ring** pops: a harmless push.
+
+## What a spell may change
+
+Every block change goes through `BlockChanges`. It needs a caster, and refuses blocks that the caster couldn't change by hand, unbreakable blocks and blocks with contents. It asks through the event that claim mods listen for before a block breaks. It doesn't report blocks as broken afterwards, because other mods would answer with what the player's tool does. One casting looks at up to 4,000 blocks and tries to change up to 48, nearest first.
+
+## Who a spell may touch
+
+Spells skip players that the caster couldn't hit by hand, because of the PvP setting or teams. They also skip armour stands and anything that hangs on a block, such as item frames and paintings. Harm counts as the caster's.
