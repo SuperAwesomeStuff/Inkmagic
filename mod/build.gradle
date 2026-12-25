@@ -1,0 +1,157 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+repositories {
+	// Add repositories to retrieve artifacts from in here.
+	// You should only use this when depending on other mods because
+	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
+	// for more information about repositories.
+	exclusiveContent {
+		forRepository { maven { url = "https://api.modrinth.com/maven" } }
+		filter { includeGroup "maven.modrinth" }
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	// Speeds up the client tests (see FastTests). Only runClientGametest loads it, and it isn't in the jar.
+	sourceSets {
+		fasttest {
+			compileClasspath += main.output + client.output + client.compileClasspath
+			runtimeClasspath += main.output + client.output + client.runtimeClasspath
+		}
+	}
+
+	runs {
+		// Runs every @GameTest headlessly, then exits. Fails the build if any test fails.
+		gametest {
+			server()
+			name = "Game Test"
+			vmArg "-Dfabric-api.gametest"
+			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get()}/gametest/junit.xml"
+			runDir "build/gametest"
+		}
+
+		// A headless server that makes a world for tools/prism.py.
+		testWorld {
+			server()
+			name = "Test World"
+			runDir "build/testworld"
+		}
+
+		// Opens the game in a real client, runs the client tests and saves screenshots to
+		// build/clientgametest/screenshots. Needs a display.
+		clientGametest {
+			client()
+			name = "Client Game Test"
+			vmArg "-Dfabric.client.gametest"
+			// A player's skin goes by their name. Tests look for colours in screenshots, so it has to be the same every time.
+			programArgs "--username", "Player1"
+			source sourceSets.fasttest
+			runDir "build/clientgametest"
+		}
+	}
+
+	mods {
+		"inkmagic" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+		"inkmagic-fasttest" {
+			sourceSet sourceSets.fasttest
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API. This is technically optional, but you probably want it anyway.
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+// The client tests also start a dedicated server (ServerPlayClientTest joins one), which won't start without the EULA.
+def clientGametestEula = file("build/clientgametest/eula.txt")
+tasks.matching { it.name == "runClientGametest" }.configureEach {
+	doFirst {
+		clientGametestEula.parentFile.mkdirs()
+		clientGametestEula.text = "eula=true" + System.lineSeparator()
+	}
+}
+
+// So that `build` notices when it no longer compiles.
+tasks.named("check") {
+	dependsOn "compileFasttestJava"
+}
+
+// Builds everything and writes the command that starts the client tests, for tools/clienttest.sh.
+// Leaves out Loom's "@" argument: it names a classpath file that Loom only writes when it runs the game itself.
+tasks.register("writeClientGametestCommand") {
+	def run = tasks.named("runClientGametest").get()
+	dependsOn run.taskDependencies
+	def classpath = run.classpath
+	def jvmArgs = provider { run.allJvmArgs.findAll { !it.startsWith("@") } }
+	def main = run.mainClass
+	def programArgs = provider { run.argumentProviders.collectMany { it.asArguments().toList() } }
+	def out = file("build/clientgametest.args")
+	doLast {
+		out.text = (["-classpath", classpath.asPath] + jvmArgs.get() + [main.get()] + programArgs.get()).join("\n") + "\n"
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+	// if it is present.
+	// If you remove this line, sources will not be generated.
+	withSourcesJar()
+
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
+
+
+
+// Builds build/modpack/Inkmagic-<version>.mrpack for Prism Launcher or the Modrinth App.
+// Fabric API is downloaded from Modrinth; bump its entry in modpack/modrinth.index.json
+// whenever fabric_api_version changes.
+tasks.register("modpack", Zip) {
+	group = "build"
+	description = "Builds a Modrinth modpack (.mrpack) containing this mod."
+
+	def props = [
+		version          : project.version,
+		minecraft_version: project.minecraft_version,
+		loader_version   : project.loader_version,
+	]
+	inputs.properties props
+
+	archiveBaseName = "Inkmagic"
+	archiveExtension = "mrpack"
+	destinationDirectory = layout.buildDirectory.dir("modpack")
+
+	from("modpack/modrinth.index.json") {
+		expand props
+	}
+	from(tasks.named("jar")) {
+		into "overrides/mods"
+	}
+}

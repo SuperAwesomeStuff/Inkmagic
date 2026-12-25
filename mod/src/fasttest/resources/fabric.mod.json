@@ -1,0 +1,8 @@
+{
+	"schemaVersion": 1,
+	"id": "inkmagic-fasttest",
+	"version": "1",
+	"name": "Inkmagic fast client tests",
+	"environment": "client",
+	"mixins": ["inkmagic.fasttest.mixins.json"]
+}

@@ -1,0 +1,28 @@
+{
+	"formatVersion": 1,
+	"game": "minecraft",
+	"versionId": "${version}",
+	"name": "Inkmagic",
+	"summary": "Inkmagic test build.",
+	"files": [
+		{
+			"path": "mods/fabric-api-0.170.1+26.4.1.jar",
+			"hashes": {
+				"sha1": "d78a69488620b6a8b3cd890c750adc2ebd03b312",
+				"sha512": "376b56e67cd1fba6d07580b5fe905e7a8ae9b624aa19ea5014cee05e077c72153f50a03b6c23dc8f3f28069c86418260149201a787eb21a7aed4c07852d0f5f4"
+			},
+			"env": {
+				"client": "required",
+				"server": "required"
+			},
+			"downloads": [
+				"https://cdn.modrinth.com/data/P7dR8mSH/versions/PBs6hru1/fabric-api-0.170.1%2B26.4.1.jar"
+			],
+			"fileSize": 1846734
+		}
+	],
+	"dependencies": {
+		"minecraft": "${minecraft_version}",
+		"fabric-loader": "${loader_version}"
+	}
+}
