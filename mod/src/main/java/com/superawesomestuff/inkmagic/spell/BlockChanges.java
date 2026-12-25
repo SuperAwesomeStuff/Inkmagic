@@ -59,10 +59,7 @@ final class BlockChanges {
 			PlayerBlockBreakEvents.CANCELED.invoker().onBlockBreakCanceled(this.level, this.caster, pos, old, null);
 			return false;
 		}
-		boolean changed = change.getAsBoolean();
-		if (changed) {
-			PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(this.level, this.caster, pos, old, null);
-		}
-		return changed;
+		// Not AFTER: other mods answer it with what the tool in the player's hand does, and no tool did this.
+		return change.getAsBoolean();
 	}
 }

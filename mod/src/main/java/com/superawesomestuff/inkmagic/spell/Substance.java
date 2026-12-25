@@ -1,16 +1,20 @@
 package com.superawesomestuff.inkmagic.spell;
 
+import com.superawesomestuff.inkmagic.Inkmagic;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageSources;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -139,6 +143,9 @@ enum Substance {
 		}
 	};
 
+	/** In the no_knockback tag, because a spell does its own pushing. */
+	private static final ResourceKey<DamageType> SPELL = ResourceKey.create(Registries.DAMAGE_TYPE, Inkmagic.id("spell"));
+
 	final Symbol heart;
 	final ParticleOptions particle;
 	final SoundEvent sound;
@@ -170,6 +177,6 @@ enum Substance {
 
 	/** Always names who cast it, because PvP and team rules go by that. */
 	DamageSource harm(DamageSources sources, Entity by) {
-		return sources.indirectMagic(by, by);
+		return sources.source(SPELL, by);
 	}
 }

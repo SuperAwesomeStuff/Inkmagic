@@ -8,5 +8,8 @@
 	"inkmagic.page.undo": "Undo",
 	"inkmagic.page.no_ring": "There's no ring on this page, so nothing holds the magic",
 	"inkmagic.pen.dry": "The pen is dry. Carry a Bottle of Gall Ink to refill it",
-	"inkmagic.page.ink": "Ink: %s%%"
+	"inkmagic.page.ink": "Ink: %s%%",
+	"death.attack.inkmagic.spell": "%1$s was struck down by a spell",
+	"death.attack.inkmagic.spell.player": "%1$s was struck down by a spell drawn by %2$s",
+	"death.attack.inkmagic.spell.item": "%1$s was struck down by a spell drawn by %2$s"
 }

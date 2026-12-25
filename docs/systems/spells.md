@@ -43,7 +43,7 @@ Several of the same mark add up, to at most six.
 
 ## What a spell may change
 
-Every block change goes through `BlockChanges`. It needs a caster, and refuses blocks that the caster couldn't change by hand, unbreakable blocks and blocks with contents. It fires the block break events that claim mods listen for. One casting looks at up to 4,000 blocks and tries to change up to 48, nearest first.
+Every block change goes through `BlockChanges`. It needs a caster, and refuses blocks that the caster couldn't change by hand, unbreakable blocks and blocks with contents. It asks through the event that claim mods listen for before a block breaks. It doesn't report blocks as broken afterwards, because other mods would answer with what the player's tool does. One casting looks at up to 4,000 blocks and tries to change up to 48, nearest first.
 
 ## Who a spell may touch
 

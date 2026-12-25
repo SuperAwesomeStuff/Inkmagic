@@ -67,6 +67,24 @@ public class PageTests {
 		helper.succeedWhen(() -> helper.assertTrue(player.getInventory().countItem(InkItems.PAGE) == 2, "The drawn page should go off and the other two stay"));
 	}
 
+	@GameTest(maxTicks = 100)
+	public void theLatestDrawingIsReadEvenWhileAnotherIs(GameTestHelper helper) {
+		ServerPlayer player = scribe(helper, 1, InkItems.FULL_PEN);
+		Pages.save(player, page(spellWithGap()));
+		Pages.save(player, page(Drawings.spell(Symbol.GALE, out(Symbol.LANCE))));
+		helper.succeedWhen(() -> helper.assertTrue(player.getMainHandItem().isEmpty(), "The closed ring should go off"));
+	}
+
+	@GameTest(maxTicks = 100)
+	public void thePageCanBeInTheOtherHand(GameTestHelper helper) {
+		ServerPlayer player = scribe(helper, 2, InkItems.FULL_PEN);
+		ItemStack pages = player.getMainHandItem();
+		player.setItemInHand(InteractionHand.MAIN_HAND, player.getOffhandItem());
+		player.setItemInHand(InteractionHand.OFF_HAND, pages);
+		Pages.save(player, page(Drawings.spell(Symbol.GLOW, out(Symbol.LANCE))));
+		helper.succeedWhen(() -> helper.assertTrue(player.getOffhandItem().isEmpty() && player.getInventory().countItem(InkItems.PAGE) == 1, "It should go off"));
+	}
+
 	@GameTest
 	public void aPacketWithTooMuchInkIsRefused(GameTestHelper helper) {
 		List<Dot> dots = new ArrayList<>();

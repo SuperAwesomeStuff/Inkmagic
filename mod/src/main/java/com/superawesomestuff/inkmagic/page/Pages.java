@@ -1,16 +1,17 @@
 package com.superawesomestuff.inkmagic.page;
 
 import com.superawesomestuff.inkmagic.InkItems;
+import com.superawesomestuff.inkmagic.Inkmagic;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -26,7 +27,8 @@ import net.minecraft.world.item.ItemStack;
 
 /** Drawing on pages and casting from them. */
 public final class Pages {
-	private static final Set<UUID> READING = ConcurrentHashMap.newKeySet();
+	/** Players whose drawing is being read, and what to read after it. */
+	private static final Map<UUID, Optional<Runnable>> WAITING = new HashMap<>();
 
 	private Pages() {
 	}
@@ -86,15 +88,25 @@ public final class Pages {
 		}
 	}
 
-	/** One at a time for each player. Reading is slow enough that anyone who kept asking could hold up the whole server. */
+	/**
+	 * One at a time for each player, and the latest request waits. Reading is slow enough that anyone who kept asking could
+	 * hold up the whole server. Only used on the server thread.
+	 */
 	private static void read(ServerPlayer player, PageDrawing drawing, Consumer<Inkwork> then) {
-		if (!READING.add(player.getUUID())) {
+		if (WAITING.containsKey(player.getUUID())) {
+			WAITING.put(player.getUUID(), Optional.of(() -> read(player, drawing, then)));
 			return;
 		}
-		CompletableFuture.supplyAsync(() -> InkworkReader.read(drawing.strokes()), Util.backgroundExecutor())
-			.whenComplete((inkwork, error) -> READING.remove(player.getUUID()))
-			.thenAcceptAsync(inkwork -> inkwork.ifPresentOrElse(then,
-				() -> player.sendOverlayMessage(Component.translatable("inkmagic.page.no_ring"))), player.level().getServer());
+		WAITING.put(player.getUUID(), Optional.empty());
+		CompletableFuture.supplyAsync(() -> InkworkReader.read(drawing.strokes()), Util.backgroundExecutor()).whenCompleteAsync((inkwork, error) -> {
+			Optional<Runnable> next = WAITING.remove(player.getUUID());
+			if (error != null) {
+				Inkmagic.LOGGER.error("Couldn't read a drawing", error);
+			} else {
+				inkwork.ifPresentOrElse(then, () -> player.sendOverlayMessage(Component.translatable("inkmagic.page.no_ring")));
+			}
+			next.ifPresent(Runnable::run);
+		}, player.level().getServer());
 	}
 
 	private static void cast(ServerPlayer player, ItemStack page, Inkwork inkwork) {

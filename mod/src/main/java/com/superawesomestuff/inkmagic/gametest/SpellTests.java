@@ -180,6 +180,44 @@ public class SpellTests {
 	}
 
 	@GameTest
+	public void twoHarmfulHeartsAddUpButTwoSpellsAtOnceDont(GameTestHelper helper) {
+		float rime = harm(helper, 1, Symbol.RIME), volt = harm(helper, 1, Symbol.VOLT), both = harm(helper, 1, Symbol.RIME, Symbol.VOLT);
+		helper.assertTrue(rime > 0 && volt > 0 && Math.abs(both - rime - volt) < 0.05F, "Rime " + rime + ", volt " + volt + ", both " + both);
+		helper.assertTrue(Math.abs(harm(helper, 3, Symbol.VOLT) - volt) < 0.05F, "Three casts in one tick should hurt like one");
+		helper.succeed();
+	}
+
+	/** What it does to a pig that nothing else has hurt. Hearts are drawn at half size, side by side. */
+	private static float harm(GameTestHelper helper, int casts, Symbol... hearts) {
+		Pig pig = pig(helper);
+		List<Stroke> drawing = new ArrayList<>(Drawings.ring(0));
+		for (int i = 0; i < hearts.length; i++) {
+			drawing.addAll(Drawings.symbol(hearts[i], hearts.length == 1 ? 0 : i * 0.5 - 0.25, 0, 0.35, 0));
+		}
+		drawing.addAll(Drawings.symbol(Symbol.LANCE, 0, -0.7, 0.3, 0));
+		drawing.addAll(Drawings.symbol(Symbol.LANCE, 0, 0.7, 0.3, Math.PI));
+		for (int i = 0; i < casts; i++) {
+			cast(helper, drawing);
+		}
+		float harm = pig.getMaxHealth() - pig.getHealth();
+		pig.discard();
+		return harm;
+	}
+
+	@GameTest
+	public void everyHeartPullsWithAReversedLance(GameTestHelper helper) {
+		for (Symbol heart : Symbol.values()) {
+			if (heart.kind == Symbol.Kind.HEART) {
+				Pig pig = pig(helper);
+				cast(helper, spell(heart, in(Symbol.LANCE), in(Symbol.LANCE)));
+				helper.assertTrue(pig.getDeltaMovement().x < -0.05, heart + " should pull: " + pig.getDeltaMovement());
+				pig.discard();
+			}
+		}
+		helper.succeed();
+	}
+
+	@GameTest
 	public void lightCanBeTakenAwayAgain(GameTestHelper helper) {
 		BlockPos ahead = new BlockPos(3, 2, 4);
 		cast(helper, spell(Symbol.GLOW, out(Symbol.LANCE), out(Symbol.LATTICE), out(Symbol.LANCE), out(Symbol.LATTICE)));

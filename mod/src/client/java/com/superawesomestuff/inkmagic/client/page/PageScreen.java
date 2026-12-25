@@ -60,8 +60,9 @@ public class PageScreen extends Screen {
 		}
 	}
 
+	/** Rounded as it will be sent, so that the server measures the same line and asks for the same ink. */
 	private Dot onPage(double x, double y) {
-		return new Dot(Math.clamp((float) (x - this.left) / this.size, 0F, 1F) * PageDrawing.SIZE, Math.clamp((float) (y - this.top) / this.size, 0F, 1F) * PageDrawing.SIZE);
+		return new Dot(Math.round(Math.clamp((x - this.left) / this.size, 0, 1) * PageDrawing.SIZE), Math.round(Math.clamp((y - this.top) / this.size, 0, 1) * PageDrawing.SIZE));
 	}
 
 	private boolean isOnPage(double x, double y) {
@@ -123,7 +124,7 @@ public class PageScreen extends Screen {
 		this.strokes.removeIf(stroke -> stroke.dots().stream().anyMatch(dot -> dot.distanceTo(at) < RUBBER));
 	}
 
-	/** Also runs when something else takes the screen's place, such as dying. */
+	/** Also runs when something else takes the screen's place, such as a screen that the server opens. */
 	@Override
 	public void removed() {
 		this.lift();

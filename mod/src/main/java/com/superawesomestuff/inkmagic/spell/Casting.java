@@ -86,13 +86,16 @@ public final class Casting {
 
 	private static void touch(Spell spell, List<Substance> substances, Origin origin, Reach reach, Vec3 aim, Entity entity, Vec3 middle, boolean soft) {
 		float hush = spell.amount(Symbol.HUSH), force = 0;
+		boolean hurt = false;
 		for (Substance substance : substances) {
 			substance.touch(entity, spell.power(), soft);
 			force += substance.force;
-			if (!soft && substance.harm > 0 && entity instanceof LivingEntity && origin.caster() != null) {
-				// Each heart hurts in its own way, so the pause after one hit mustn't swallow the next.
-				entity.setInvulnerableTime(0);
-				entity.hurtServer(origin.level(), substance.harm(origin.level().damageSources(), origin.caster()), substance.harm * spell.power() * (1 - 0.25F * hush));
+			if (!soft && substance.harm > 0 && entity instanceof LivingEntity living && origin.caster() != null) {
+				// The pause after a hit would swallow the harm of the next heart. A hit from before this casting keeps its pause.
+				if (hurt) {
+					living.damageCooldownTime = 0;
+				}
+				hurt |= living.hurtServer(origin.level(), substance.harm(origin.level().damageSources(), origin.caster()), substance.harm * spell.power() * (1 - 0.25F * hush));
 			}
 		}
 		Vec3 fromLine = middle.subtract(reach.nearestOnLine(middle));
@@ -173,10 +176,10 @@ public final class Casting {
 		Vec3 line = reach.to().subtract(reach.from());
 		int steps = 1 + (int) line.length();
 		for (Substance substance : substances) {
-			for (int i = 0; i < steps; i++) {
+			for (int i = 0; i <= steps; i++) {
 				Vec3 at = reach.from().add(line.scale((double) i / steps));
 				double spread = reach.width() / 2;
-				if (steps > 1 && at.distanceTo(origin.at()) < CLEAR_VIEW) {
+				if (i < steps && at.distanceTo(origin.at()) < CLEAR_VIEW) {
 					continue;
 				}
 				level.sendParticles(substance.particle, at.x, at.y, at.z, 6 + Math.round(4 * power), spread, spread, spread, 0.02);
