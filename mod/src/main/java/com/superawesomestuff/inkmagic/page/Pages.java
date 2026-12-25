@@ -100,12 +100,16 @@ public final class Pages {
 		WAITING.put(player.getUUID(), Optional.empty());
 		CompletableFuture.supplyAsync(() -> InkworkReader.read(drawing.strokes()), Util.backgroundExecutor()).whenCompleteAsync((inkwork, error) -> {
 			Optional<Runnable> next = WAITING.remove(player.getUUID());
-			if (error != null) {
-				Inkmagic.LOGGER.error("Couldn't read a drawing", error);
-			} else {
+			try {
+				if (error != null) {
+					throw error;
+				}
 				inkwork.ifPresentOrElse(then, () -> player.sendOverlayMessage(Component.translatable("inkmagic.page.no_ring")));
+			} catch (Throwable problem) {
+				Inkmagic.LOGGER.error("Couldn't read or cast a drawing", problem);
+			} finally {
+				next.ifPresent(Runnable::run);
 			}
-			next.ifPresent(Runnable::run);
 		}, player.level().getServer());
 	}
 

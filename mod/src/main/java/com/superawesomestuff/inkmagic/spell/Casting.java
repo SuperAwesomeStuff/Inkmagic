@@ -39,7 +39,8 @@ public final class Casting {
 			pop(origin);
 			return;
 		}
-		List<Substance> substances = spell.hearts().stream().map(Substance::of).toList();
+		// Weakest first: the pause after a hit remembers the last one, so ending on the hardest keeps quick casts from adding up.
+		List<Substance> substances = spell.hearts().stream().map(Substance::of).sorted(Comparator.comparingDouble(substance -> substance.harm)).toList();
 		Vec3 aim = waver(origin.aim(spell), spell.steadiness(), level.getRandom());
 		Reach reach = Reach.of(spell, origin.at(), aim);
 		boolean soft = spell.amount(Symbol.HUSH) > 0;
