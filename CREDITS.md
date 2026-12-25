@@ -7,3 +7,5 @@
 ## Ideas and inspiration
 
 - **Witch Hat Atelier** by Kamome Shirahama: the inspiration for the whole mod.
+- **[Witch's Atelier](https://github.com/fimkov/witchsatelier)** by fimkov: keeping a symbol-set version with every drawing.
+- **[$P](https://depts.washington.edu/acelab/proj/dollar/pdollar.html)** by Vatavu, Anthony and Wobbrock: reading symbols as clouds of points.
