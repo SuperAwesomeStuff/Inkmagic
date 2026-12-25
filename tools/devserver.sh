@@ -12,7 +12,7 @@ set -euo pipefail
 
 HOST="${INKMAGIC_SERVER_HOST:-192.168.1.100}"
 DIR="${INKMAGIC_SERVER_DIR:-Servers/Inkmagic-dev}"   # relative to the remote home folder
-PORT="${INKMAGIC_SERVER_PORT:-25568}"
+PORT="${INKMAGIC_SERVER_PORT:-25569}"
 MEMORY="${INKMAGIC_SERVER_MEMORY:-4G}"
 JAVA="${INKMAGIC_SERVER_JAVA:-\$HOME/.local/jvm/jdk-25.0.3+9-jre/bin/java}"
 SESSION=inkmagic
@@ -58,8 +58,8 @@ cmd_setup() {
 
 cmd_upload() {
 	(cd "$MOD" && ./gradlew build -x test)
-	local jar
-	jar="$(ls "$MOD"/build/libs/inkmagic-*.jar | grep -v -- '-sources\.jar$')"
+	# By its exact name: build/libs keeps the jars of older versions.
+	local jar="$MOD/build/libs/inkmagic-$(prop version).jar"
 	read -r api_file api_url api_sha1 < <(fabric_api | tr -d '\r')
 
 	echo "Uploading $(basename "$jar")"

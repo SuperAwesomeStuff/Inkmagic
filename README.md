@@ -62,7 +62,7 @@ Add `--launch` to start the game too. Set `INKMAGIC_PRISM_DATA` or `INKMAGIC_PRI
 
 ## Dev server
 
-`tools/devserver.sh` manages the dev server on ServerPC over ssh. It runs in a `screen` session named `inkmagic` on port 25568.
+`tools/devserver.sh` manages the dev server on ServerPC over ssh. It runs in a `screen` session named `inkmagic` on port 25569.
 
 ```sh
 tools/devserver.sh setup      # once: installs Fabric in ~/Servers/Inkmagic-dev
