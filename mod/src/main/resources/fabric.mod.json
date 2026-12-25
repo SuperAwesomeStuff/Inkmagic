@@ -23,7 +23,8 @@
 			"com.superawesomestuff.inkmagic.client.gametest.SingleplayerPlayClientTest"
 		],
 		"fabric-gametest": [
-			"com.superawesomestuff.inkmagic.gametest.BuildTests"
+			"com.superawesomestuff.inkmagic.gametest.BuildTests",
+			"com.superawesomestuff.inkmagic.gametest.ReadingTests"
 		]
 	},
 	"mixins": [

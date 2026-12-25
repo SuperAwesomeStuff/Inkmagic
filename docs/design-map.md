@@ -14,11 +14,9 @@ The user handed design decisions for the first complete version to the agent bui
 
 **Decided:**
 
-- An *inkwork* is a *ring*, a *heart* in its middle and *marks* around the heart. Closing the ring casts it. Anything else is only ink.
-- Strokes can be drawn in any order and direction. The server reads them; the client only sends points.
-- The heart is read at any rotation, because a drawing on the floor has no top. A mark is read relative to the heart, so it can point out, in or sideways.
-- A mark pointing in is *reversed* and does the opposite.
-- A shape that isn't clearly one symbol is a *blot*. Blots make a spell less steady but never stop it.
+- Closing the ring casts the spell. Any ink that isn't in a ring is only ink. How a drawing is read is [built](systems/reading.md).
+- The server reads drawings; the client only sends points.
+- Blots make a spell less steady but never stop it.
 - Every drawing stores the version of the symbol set it was read with, so changing a symbol later doesn't change old drawings.
 
 | What you draw | What it changes |

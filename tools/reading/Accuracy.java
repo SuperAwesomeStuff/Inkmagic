@@ -1,0 +1,182 @@
+import com.superawesomestuff.inkmagic.reading.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.IntStream;
+
+/** Draws every symbol badly, thousands of times, and counts what the reader makes of it. Run with tools/reading/accuracy.sh. */
+class Accuracy {
+	static final int DRAWINGS = 400;
+
+	/** With "drawings", measures only whole drawings. */
+	public static void main(String[] args) {
+		if (args.length > 0 && args[0].equals("drawings")) {
+			drawings();
+			return;
+		}
+		time();
+		for (double wobble : new double[] {0.5, 1.0, 1.6}) {
+			Map<String, Integer> outcomes = new ConcurrentHashMap<>();
+			IntStream.range(0, Symbol.values().length * DRAWINGS).parallel().forEach(i ->
+				outcomes.merge(outcome(Symbol.values()[i / DRAWINGS], wobble, new Random(i * 31L + 7)), 1, Integer::sum));
+			int all = Symbol.values().length * DRAWINGS, right = outcomes.getOrDefault("right", 0);
+			int blots = outcomes.entrySet().stream().filter(e -> e.getKey().endsWith("blot")).mapToInt(Map.Entry::getValue).sum();
+			System.out.printf("wobble %.1f: right %.1f%%, blot %.1f%%, misread %.2f%%%n", wobble, 100.0 * right / all, 100.0 * blots / all,
+				100.0 * (all - right - blots) / all);
+			outcomes.entrySet().stream().filter(e -> !e.getKey().equals("right")).sorted((x, y) -> y.getValue() - x.getValue()).limit(8)
+				.forEach(e -> System.out.println("    " + e));
+		}
+		drawings();
+		Random random = new Random(11);
+		int read = 0, scribbles = 4000;
+		for (int i = 0; i < scribbles; i++) {
+			if (SymbolReader.read(i % 2 == 0 ? Symbol.Kind.HEART : Symbol.Kind.MARK, scribble(random)).isPresent()) {
+				read++;
+			}
+		}
+		System.out.printf("scribbles taken for a symbol: %.1f%%%n", 100.0 * read / scribbles);
+	}
+
+	/** Whole drawings: a wobbly ring, open or closed, with a heart and up to eight marks, some of them reversed. */
+	static void drawings() {
+		for (double wobble : new double[] {0.5, 1.0}) {
+			Map<String, Integer> outcomes = new ConcurrentHashMap<>();
+			IntStream.range(0, 1200).parallel().forEach(i -> outcomes.merge(drawing(wobble, new Random(i * 13L + 1)), 1, Integer::sum));
+			System.out.printf("whole drawings, wobble %.1f: all right %.1f%%%n", wobble, outcomes.getOrDefault("all right", 0) / 12.0);
+			outcomes.entrySet().stream().filter(e -> !e.getKey().equals("all right")).sorted((x, y) -> y.getValue() - x.getValue()).limit(12)
+				.forEach(e -> System.out.println("    " + e));
+		}
+	}
+
+	static String drawing(double wobble, Random random) {
+		Symbol[] hearts = Arrays.stream(Symbol.values()).filter(s -> s.kind == Symbol.Kind.HEART).toArray(Symbol[]::new);
+		Symbol[] marks = Arrays.stream(Symbol.values()).filter(s -> s.kind == Symbol.Kind.MARK).toArray(Symbol[]::new);
+		double radius = 40 + 60 * random.nextDouble(), start = random.nextDouble() * Math.TAU;
+		boolean closed = random.nextBoolean();
+		double sweep = closed ? Math.TAU * 1.02 : Math.TAU - 0.35 - 0.4 * random.nextDouble(), oval = 1 + 0.04 * wobble * random.nextGaussian();
+		List<Stroke> strokes = new ArrayList<>();
+		List<Dot> ring = new ArrayList<>();
+		double drift = 0;
+		for (int i = 0; i <= 60; i++) {
+			drift = drift * 0.9 + 0.006 * wobble * random.nextGaussian();
+			double angle = start + sweep * i / 60;
+			ring.add(new Dot((float) (200 + radius * oval * (1 + drift) * Math.cos(angle)), (float) (200 + radius * (1 + drift) * Math.sin(angle))));
+		}
+		strokes.add(new Stroke(ring));
+		Symbol heart = hearts[random.nextInt(hearts.length)];
+		place(strokes, heart, 200, 200, random.nextDouble() * Math.TAU, 0.55 * radius, wobble, random);
+		int count = random.nextInt(9);
+		double turn = random.nextDouble() * Math.TAU;
+		List<String> expected = new ArrayList<>();
+		for (int i = 0; i < count; i++) {
+			Symbol mark = marks[random.nextInt(marks.length)];
+			boolean reversed = random.nextInt(3) == 0;
+			double angle = turn + Math.TAU * i / count;
+			place(strokes, mark, 200 + 0.68 * radius * Math.cos(angle), 200 + 0.68 * radius * Math.sin(angle), angle + Math.PI / 2 + (reversed ? Math.PI : 0),
+				0.3 * radius, wobble, random);
+			expected.add(mark + (reversed ? "-" : "+"));
+		}
+		Collections.shuffle(strokes, random);
+		var read = InkworkReader.read(strokes);
+		if (read.isEmpty()) {
+			return "no ring";
+		}
+		if (read.get().ring().closed() != closed) {
+			return closed ? "closed ring read as open" : "open ring read as closed";
+		}
+		if (read.get().hearts().size() != 1 || read.get().hearts().getFirst().symbol() != heart) {
+			return "heart wrong";
+		}
+		List<String> got = new ArrayList<>(read.get().marks().stream().map(s -> s.symbol() + (s.reversed() ? "-" : "+")).toList());
+		Collections.sort(expected);
+		Collections.sort(got);
+		if (got.equals(expected)) {
+			return "all right";
+		}
+		List<String> extra = new ArrayList<>(got), missing = new ArrayList<>(expected);
+		expected.forEach(extra::remove);
+		got.forEach(missing::remove);
+		return extra.isEmpty() ? "some marks are blots" : "misread " + missing + " as " + extra;
+	}
+
+	static void place(List<Stroke> strokes, Symbol symbol, double x, double y, double turn, double size, double wobble, Random random) {
+		double scale = size / 24;
+		for (Stroke stroke : draw(symbol, turn, wobble, random)) {
+			strokes.add(new Stroke(stroke.dots().stream().map(d -> new Dot((float) (x + d.x() * scale), (float) (y + d.y() * scale))).toList()));
+		}
+	}
+
+	/** Alone on one core, after warming up. */
+	static void time() {
+		Random random = new Random(3);
+		long start = 0;
+		for (int i = -300; i < 300; i++) {
+			if (i == 0) {
+				start = System.nanoTime();
+			}
+			Symbol symbol = Symbol.values()[Math.floorMod(i, Symbol.values().length)];
+			SymbolReader.read(symbol.kind, draw(symbol, i, 1, random));
+		}
+		System.out.printf("one reading takes %.2f ms%n", (System.nanoTime() - start) / 300 / 1e6);
+	}
+
+	static String outcome(Symbol symbol, double wobble, Random random) {
+		double turn = random.nextDouble() * Math.TAU;
+		var reading = SymbolReader.read(symbol.kind, draw(symbol, turn, wobble, random));
+		if (reading.isEmpty()) {
+			return symbol + " -> blot";
+		}
+		if (reading.get().symbol() != symbol) {
+			return symbol + " -> " + reading.get().symbol();
+		}
+		boolean turnedWrong = Math.abs(Math.IEEEremainder(reading.get().turn() - turn, Math.TAU)) > Math.PI / 4;
+		return symbol.kind == Symbol.Kind.MARK && turnedWrong ? symbol + " wrong way round" : "right";
+	}
+
+	/** Uneven scale, a slant, corners out of place and a shaky hand, with strokes in any order and direction. */
+	static List<Stroke> draw(Symbol symbol, double turn, double wobble, Random random) {
+		double sx = 1 + 0.12 * wobble * random.nextGaussian(), sy = 1 + 0.12 * wobble * random.nextGaussian(), slant = 0.1 * wobble * random.nextGaussian();
+		double cos = Math.cos(turn), sin = Math.sin(turn);
+		List<Stroke> strokes = new ArrayList<>();
+		for (Stroke stroke : symbol.shape) {
+			double ox = 0.6 * wobble * random.nextGaussian(), oy = 0.6 * wobble * random.nextGaussian();
+			List<double[]> corners = new ArrayList<>();
+			for (Dot dot : stroke.dots()) {
+				corners.add(new double[] {dot.x() + ox + 0.7 * wobble * random.nextGaussian(), dot.y() + oy + 0.7 * wobble * random.nextGaussian()});
+			}
+			List<Dot> dots = new ArrayList<>();
+			for (int c = 1; c < corners.size(); c++) {
+				for (int s = c == 1 ? 0 : 1; s <= 8; s++) {
+					double t = s / 8.0;
+					double x = corners.get(c - 1)[0] * (1 - t) + corners.get(c)[0] * t + 0.15 * wobble * random.nextGaussian();
+					double y = corners.get(c - 1)[1] * (1 - t) + corners.get(c)[1] * t + 0.15 * wobble * random.nextGaussian();
+					x = x * sx + y * slant;
+					y = y * sy;
+					dots.add(new Dot((float) (x * cos - y * sin), (float) (x * sin + y * cos)));
+				}
+			}
+			if (random.nextBoolean()) {
+				Collections.reverse(dots);
+			}
+			strokes.add(new Stroke(dots));
+		}
+		Collections.shuffle(strokes, random);
+		return strokes;
+	}
+
+	static List<Stroke> scribble(Random random) {
+		List<Stroke> strokes = new ArrayList<>();
+		for (int s = 0, n = 1 + random.nextInt(3); s < n; s++) {
+			double x = 20 * random.nextDouble() - 10, y = 20 * random.nextDouble() - 10, heading = random.nextDouble() * Math.TAU, bend = 0;
+			List<Dot> dots = new ArrayList<>();
+			for (int i = 0, length = 10 + random.nextInt(40); i < length; i++) {
+				dots.add(new Dot((float) x, (float) y));
+				bend = bend * 0.8 + 0.35 * random.nextGaussian();
+				heading += bend;
+				x += Math.cos(heading);
+				y += Math.sin(heading);
+			}
+			strokes.add(new Stroke(dots));
+		}
+		return strokes;
+	}
+}

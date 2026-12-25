@@ -2,7 +2,7 @@
 
 A magic mod for Minecraft Java Edition, inspired by the manga and anime Witch Hat Atelier.
 
-**Status:** the project is set up, and nothing is designed or built yet.
+**Status:** designed, and being built. The mod can read drawn spells, but nothing in the game uses that yet.
 
 ## Documentation
 
@@ -27,6 +27,8 @@ cd mod
 ./gradlew runServer     # dev server in mod/run/
 ./gradlew modpack       # mod/build/modpack/Inkmagic-<version>.mrpack
 ```
+
+`tools/reading/accuracy.sh` measures how well badly drawn symbols are read, without starting the game.
 
 ### Client tests on another machine
 

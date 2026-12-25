@@ -1,0 +1,19 @@
+# Reading a drawing
+
+How the mod turns ink into an *inkwork*. Nothing in the game uses it yet. Words in *italics* are in the [glossary](../../GLOSSARY.md).
+
+The code is in `mod/src/main/java/com/superawesomestuff/inkmagic/reading/`. It's plain Java that knows nothing about Minecraft, so it can be measured without starting the game.
+
+## What it reads
+
+- **Ring.** The biggest circle in the drawing, in any number of strokes. At least 60% of the circle has to be there. It's closed if its widest gap is under about 7 degrees.
+- **Hearts and marks.** Strokes inside the ring are grouped into symbols. A symbol centred within 0.4 ring radii of the middle is read as a *heart*, and any other as a *mark*.
+- **Direction.** Hearts are read at any rotation. A mark's direction is kept, and one that points at the heart is *reversed*.
+- **Blots.** Strokes that aren't clearly one symbol: too far from every symbol, nearly as close to a second one, or with too much or too little ink for their size.
+- **Neatness.** The average of the ring's roundness and the symbols' clarity. A *blot* counts as a symbol with no clarity.
+
+The order and direction of strokes never matter. The symbols and their shapes are in `Symbol.java`.
+
+## How well it reads
+
+`tools/reading/accuracy.sh` draws symbols badly with simulated wobble and prints how many are read correctly, how many become blots and how often a scribble passes for a symbol. Run it after changing a symbol or a limit. It hasn't been checked against drawings made by people.

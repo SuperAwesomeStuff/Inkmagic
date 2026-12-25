@@ -1,0 +1,120 @@
+package com.superawesomestuff.inkmagic.gametest;
+
+import com.superawesomestuff.inkmagic.reading.Dot;
+import com.superawesomestuff.inkmagic.reading.Inkwork;
+import com.superawesomestuff.inkmagic.reading.InkworkReader;
+import com.superawesomestuff.inkmagic.reading.Stroke;
+import com.superawesomestuff.inkmagic.reading.Symbol;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+
+/** What a drawing says. tools/reading/accuracy.sh measures how badly it can be drawn. */
+public class ReadingTests {
+	private static final double UP = -Math.PI / 2;
+
+	@GameTest
+	public void everySymbolIsReadInARing(GameTestHelper helper) {
+		for (Symbol symbol : Symbol.values()) {
+			boolean heart = symbol.kind == Symbol.Kind.HEART;
+			Inkwork inkwork = read(helper, ring(0), heart ? symbol(symbol, 0, 0, 0.5, 1) : symbol(symbol, 0, -0.68, 0.3, 0));
+			List<Inkwork.Sign> signs = heart ? inkwork.hearts() : inkwork.marks();
+			helper.assertTrue(signs.size() == 1 && signs.getFirst().symbol() == symbol, symbol + " was read as " + inkwork);
+			helper.assertTrue(inkwork.blots().isEmpty(), symbol + " left blots: " + inkwork);
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aRingWithAGapIsOpen(GameTestHelper helper) {
+		helper.assertTrue(read(helper, ring(0)).ring().closed(), "A whole ring should be closed");
+		Inkwork open = read(helper, ring(0.4));
+		helper.assertTrue(!open.ring().closed(), "A ring with a gap should be open");
+		helper.assertTrue(Math.abs(Math.IEEEremainder(open.ring().gapAt() + 0.2, Math.TAU)) < 0.05, "The gap should be just before the start, not at " + open.ring().gapAt());
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aSecondStrokeClosesTheGap(GameTestHelper helper) {
+		Inkwork closed = read(helper, ring(0.4), List.of(arc(Math.TAU - 0.45, Math.TAU + 0.05)));
+		helper.assertTrue(closed.ring().closed(), "The stroke over the gap should close the ring: " + closed.ring());
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aMarkPointingAtTheHeartIsReversed(GameTestHelper helper) {
+		helper.assertTrue(!read(helper, ring(0), symbol(Symbol.LOFT, 0, -0.68, 0.3, 0)).marks().getFirst().reversed(), "Pointing out is the right way round");
+		helper.assertTrue(read(helper, ring(0), symbol(Symbol.LOFT, 0, -0.68, 0.3, Math.PI)).marks().getFirst().reversed(), "Pointing in is reversed");
+		Inkwork.Sign below = read(helper, ring(0), symbol(Symbol.LOFT, 0, 0.68, 0.3, Math.PI)).marks().getFirst();
+		helper.assertTrue(!below.reversed(), "Below the heart, out is down");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void orderAndDirectionDoNotMatter(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>(ring(0));
+		strokes.addAll(symbol(Symbol.TIDE, 0, 0, 0.5, 0.3));
+		strokes.addAll(symbol(Symbol.BLOOM, 0.68, 0, 0.3, -UP));
+		List<Stroke> backwards = new ArrayList<>();
+		for (Stroke stroke : strokes.reversed()) {
+			List<Dot> dots = new ArrayList<>(stroke.dots());
+			Collections.reverse(dots);
+			backwards.add(new Stroke(dots));
+		}
+		Inkwork inkwork = read(helper, backwards);
+		helper.assertTrue(inkwork.hearts().getFirst().symbol() == Symbol.TIDE && inkwork.marks().getFirst().symbol() == Symbol.BLOOM, "Read " + inkwork);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aScribbleIsABlotAndLessNeat(GameTestHelper helper) {
+		List<Dot> scribble = new ArrayList<>();
+		for (int i = 0; i < 40; i++) {
+			scribble.add(new Dot(100 + (i * 37 % 23) - 11, 32 + (i * 17 % 19) - 9));
+		}
+		Inkwork inkwork = read(helper, ring(0), List.of(new Stroke(scribble)));
+		helper.assertTrue(inkwork.blots().size() == 1 && inkwork.marks().isEmpty(), "Read " + inkwork);
+		helper.assertTrue(inkwork.neatness() < read(helper, ring(0)).neatness(), "A blot should make it less neat");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void inkWithoutARingSaysNothing(GameTestHelper helper) {
+		helper.assertTrue(InkworkReader.read(symbol(Symbol.EMBER, 0, 0, 0.5, 0)).isEmpty(), "A symbol alone isn't a ring");
+		helper.assertTrue(InkworkReader.read(List.of(arc(0, Math.PI))).isEmpty(), "Half a circle isn't a ring");
+		helper.assertTrue(InkworkReader.read(List.of(new Stroke(List.of(new Dot(1, 1))))).isEmpty(), "A dot isn't a ring");
+		helper.assertTrue(InkworkReader.read(List.of()).isEmpty(), "Nothing isn't a ring");
+		helper.succeed();
+	}
+
+	@SafeVarargs
+	private static Inkwork read(GameTestHelper helper, List<Stroke>... parts) {
+		List<Stroke> strokes = new ArrayList<>();
+		for (List<Stroke> part : parts) {
+			strokes.addAll(part);
+		}
+		return InkworkReader.read(strokes).orElseThrow(() -> helper.assertionException("No ring was found"));
+	}
+
+	private static List<Stroke> ring(double gap) {
+		return List.of(arc(0, Math.TAU - gap));
+	}
+
+	private static Stroke arc(double from, double to) {
+		List<Dot> dots = new ArrayList<>();
+		for (int i = 0; i <= 60; i++) {
+			double angle = from + (to - from) * i / 60;
+			dots.add(new Dot((float) (100 + 100 * Math.cos(angle)), (float) (100 + 100 * Math.sin(angle))));
+		}
+		return new Stroke(dots);
+	}
+
+	/** At a place in ring radii from the centre, turned clockwise. */
+	private static List<Stroke> symbol(Symbol symbol, double x, double y, double size, double turn) {
+		double scale = size * 100 / 24, cos = Math.cos(turn) * scale, sin = Math.sin(turn) * scale;
+		return symbol.shape.stream().map(stroke -> new Stroke(stroke.dots().stream()
+			.map(d -> new Dot((float) (100 + 100 * x + d.x() * cos - d.y() * sin), (float) (100 + 100 * y + d.x() * sin + d.y() * cos))).toList())).toList();
+	}
+}
