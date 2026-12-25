@@ -48,11 +48,19 @@ public final class SymbolReader {
 		for (int i = 0; i < 12; i++) {
 			shapes.add(Cloud.of(List.of(new Stroke(List.of(new Dot(-1, 0), new Dot(1, 0)))), Math.PI * i / 12, FINE));
 		}
-		List<Dot> circle = new ArrayList<>();
-		for (int i = 0; i <= 32; i++) {
-			circle.add(new Dot((float) Math.cos(Math.TAU * i / 32), (float) Math.sin(Math.TAU * i / 32)));
+		List<Stroke> cross = List.of(new Stroke(List.of(new Dot(-1, 0), new Dot(1, 0))), new Stroke(List.of(new Dot(0, -1), new Dot(0, 1))));
+		for (int i = 0; i < 6; i++) {
+			shapes.add(Cloud.of(cross, Math.PI / 2 * i / 6, FINE));
 		}
-		shapes.add(Cloud.of(List.of(new Stroke(circle)), 0, FINE));
+		for (float width : new float[] {1, 0.8F, 0.6F}) {
+			List<Dot> oval = new ArrayList<>();
+			for (int i = 0; i <= 32; i++) {
+				oval.add(new Dot(width * (float) Math.cos(Math.TAU * i / 32), (float) Math.sin(Math.TAU * i / 32)));
+			}
+			for (int i = 0; i < (width == 1 ? 1 : 6); i++) {
+				shapes.add(Cloud.of(List.of(new Stroke(oval)), Math.PI * i / 6, FINE));
+			}
+		}
 		return List.copyOf(shapes);
 	}
 

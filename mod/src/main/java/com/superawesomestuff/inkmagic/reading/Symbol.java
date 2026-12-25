@@ -21,7 +21,7 @@ public enum Symbol {
 
 	LANCE(Kind.MARK, "0,-12 0,10 7,10; 0,3 7,3"),
 	BLOOM(Kind.MARK, "0,10 0,-8; -8,-8 -7,-1 0,3 7,-1 8,-8"),
-	KNOT(Kind.MARK, "-8,10 5,-6 0,-11 -5,-6 8,10"),
+	KNOT(Kind.MARK, "-10,10 10,7 -7,1 5,-4 -3,-8 0,-13"),
 	VANE(Kind.MARK, "0,10 0,-10 8,-1"),
 	LOFT(Kind.MARK, "-8,0 0,-8 8,0; -8,9 0,1 8,9"),
 	TARRY(Kind.MARK, "-9,5 -7,-3 0,-7 7,-3 9,5 -9,5"),

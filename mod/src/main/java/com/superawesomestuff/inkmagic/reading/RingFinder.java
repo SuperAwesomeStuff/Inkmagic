@@ -1,6 +1,7 @@
 package com.superawesomestuff.inkmagic.reading;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,8 @@ final class RingFinder {
 	/** A stroke shorter than this, in radians, is part of the ring only if both its ends touch other parts. Marks near the ring don't. */
 	private static final float SHORT = 0.7F;
 	private static final float TOUCHING = 0.1F;
+	/** A line this many times as long as the circle is shading, not a ring. It would also take long to follow. */
+	private static final float MOST_LAPS = 3;
 	/** The average stray at which roundness reaches 0. A square is at 0.1. */
 	private static final float ROUGHEST = 0.09F;
 	/** Less of a circle than this is only a curve. */
@@ -32,6 +35,9 @@ final class RingFinder {
 		}
 
 		boolean follows(Stroke stroke) {
+			if (stroke.length() > MOST_LAPS * Math.TAU * this.radius) {
+				return false;
+			}
 			List<Dot> line = walk(stroke, this.radius / 50);
 			double stray = 0;
 			float nearest = Float.MAX_VALUE, furthest = 0;
@@ -53,19 +59,34 @@ final class RingFinder {
 
 		/** Drops loose short strokes, then any that were only touching those, until every stroke left is part of a chain. */
 		List<Stroke> chained(List<Stroke> following) {
-			List<Stroke> chain = new ArrayList<>(following);
-			while (chain.removeIf(stroke -> !this.isLong(stroke) && !this.isJoined(stroke, chain))) {
+			int count = following.size();
+			List<List<Dot>> lines = following.stream().map(stroke -> walk(stroke, this.radius / 50)).toList();
+			// For each stroke, the others that its first and last dot touch.
+			BitSet[] first = new BitSet[count], last = new BitSet[count];
+			for (int i = 0; i < count; i++) {
+				first[i] = this.touching(following.get(i).dots().getFirst(), i, lines);
+				last[i] = this.touching(following.get(i).dots().getLast(), i, lines);
 			}
-			return chain;
+			BitSet chain = new BitSet(count);
+			chain.set(0, count);
+			for (boolean changed = true; changed; ) {
+				changed = false;
+				for (int i = chain.nextSetBit(0); i >= 0; i = chain.nextSetBit(i + 1)) {
+					if (!this.isLong(following.get(i)) && !(first[i].intersects(chain) && last[i].intersects(chain))) {
+						chain.clear(i);
+						changed = true;
+					}
+				}
+			}
+			return chain.stream().mapToObj(following::get).toList();
 		}
 
-		private boolean isJoined(Stroke stroke, List<Stroke> chain) {
-			List<Stroke> others = chain.stream().filter(other -> other != stroke).toList();
-			return this.touches(stroke.dots().getFirst(), others) && this.touches(stroke.dots().getLast(), others);
-		}
-
-		private boolean touches(Dot end, List<Stroke> ring) {
-			return ring.stream().flatMap(stroke -> walk(stroke, this.radius / 50).stream()).anyMatch(dot -> dot.distanceTo(end) <= TOUCHING * this.radius);
+		private BitSet touching(Dot end, int self, List<List<Dot>> lines) {
+			BitSet touching = new BitSet(lines.size());
+			for (int i = 0; i < lines.size(); i++) {
+				touching.set(i, i != self && lines.get(i).stream().anyMatch(dot -> dot.distanceTo(end) <= TOUCHING * this.radius));
+			}
+			return touching;
 		}
 	}
 

@@ -15,6 +15,8 @@ class Accuracy {
 		}
 		time();
 		load();
+		loadRing();
+		plain();
 		for (double wobble : new double[] {0.5, 1.0, 1.6}) {
 			Map<String, Integer> outcomes = new ConcurrentHashMap<>();
 			IntStream.range(0, Symbol.values().length * DRAWINGS).parallel().forEach(i ->
@@ -154,6 +156,58 @@ class Accuracy {
 			}
 			System.out.printf("%d strokes of %d dots take %.0f ms%n", size[0], size[1], (System.nanoTime() - start) / 5e6);
 		}
+	}
+
+	/** Short strokes that nearly chain into a ring, beside dense ones: the slowest known drawing for the ring finder. */
+	static void loadRing() {
+		List<Stroke> strokes = new ArrayList<>();
+		for (int i = 0; i < 38; i++) {
+			List<Dot> dots = new ArrayList<>();
+			for (int d = 0; d <= 10; d++) {
+				double angle = 3.72 + 0.122 * i + 0.0176 * d;
+				dots.add(new Dot((float) (100 * Math.cos(angle)), (float) (100 * Math.sin(angle))));
+			}
+			strokes.add(new Stroke(dots));
+		}
+		for (int i = 0; i < 4; i++) {
+			List<Dot> dots = new ArrayList<>();
+			for (int d = 0; d < 1395; d++) {
+				double angle = 0.59 * i + 0.91 * (d % 2);
+				dots.add(new Dot((float) (100 * Math.cos(angle)), (float) (100 * Math.sin(angle))));
+			}
+			strokes.add(new Stroke(dots));
+		}
+		InkworkReader.read(strokes);
+		long start = System.nanoTime();
+		for (int i = 0; i < 4; i++) {
+			InkworkReader.read(strokes);
+		}
+		System.out.printf("a broken chain around dense strokes takes %.0f ms%n", (System.nanoTime() - start) / 4e6);
+	}
+
+	/** How often a plain shape, drawn in a mark's or a heart's place, passes for a symbol. */
+	static void plain() {
+		Map<String, Integer> read = new ConcurrentHashMap<>();
+		IntStream.range(0, 3000).parallel().forEach(i -> {
+			Random random = new Random(i * 7L + 5);
+			String[] names = {"line", "cross", "circle"};
+			List<Stroke> strokes = new ArrayList<>();
+			double turn = random.nextDouble() * Math.TAU, wide = 1 + 0.12 * random.nextGaussian();
+			for (int s = 0; s < (i % 3 == 1 ? 2 : 1); s++) {
+				List<Dot> dots = new ArrayList<>();
+				for (int d = 0; d <= 30; d++) {
+					double t = d / 30.0, angle = turn + s * Math.PI / 2;
+					double x = i % 3 == 2 ? 10 * wide * Math.cos(turn + t * 6.5) : (20 * t - 10) * Math.cos(angle);
+					double y = i % 3 == 2 ? 10 * Math.sin(turn + t * 6.5) : (20 * t - 10) * Math.sin(angle);
+					dots.add(new Dot((float) (x + 0.2 * random.nextGaussian()), (float) (y + 0.2 * random.nextGaussian())));
+				}
+				strokes.add(new Stroke(dots));
+			}
+			for (Symbol.Kind kind : Symbol.Kind.values()) {
+				SymbolReader.read(kind, strokes).ifPresent(r -> read.merge(names[i % 3] + " as " + r.symbol(), 1, Integer::sum));
+			}
+		});
+		System.out.println("plain shapes read as symbols, of 1000 each: " + new TreeMap<>(read));
 	}
 
 	static String outcome(Symbol symbol, double wobble, Random random) {

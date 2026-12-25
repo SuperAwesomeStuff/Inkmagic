@@ -9,7 +9,7 @@ The code is in `mod/src/main/java/com/superawesomestuff/inkmagic/reading/`. It's
 - **Ring.** The biggest circle in the drawing, in any number of strokes. A short stroke belongs to it only if both its ends touch other parts of the ring, so a mark near a gap can't close it. At least 60% of the circle has to be there. It's closed if its widest gap is under about 7 degrees.
 - **Hearts and marks.** Strokes inside the ring are grouped into symbols. A symbol centred within 0.4 ring radii of the middle is read as a *heart*, and any other as a *mark*.
 - **Direction.** Hearts are read at any rotation. A mark's direction is kept, and one that points at the heart is *reversed*.
-- **Blots.** Strokes that aren't clearly one symbol: a plain line or circle, or ink that is too far from every symbol, nearly as close to a second one, or too much or too little for its size.
+- **Blots.** Strokes that aren't clearly one symbol: a plain line, cross or circle, or ink that is too far from every symbol, nearly as close to a second one, or too much or too little for its size.
 - **Neatness.** The average of the ring's roundness and the symbols' clarity. A *blot* counts as a symbol with no clarity.
 
 The order and direction of strokes never matter. The symbols and their shapes are in `Symbol.java`.
