@@ -10,14 +10,14 @@ import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Ring;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -60,8 +60,8 @@ public class InkworkEntity extends Entity {
 	private static final EntityDataAccessor<Byte> FADED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Boolean> WAXED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BOOLEAN);
 
-	/** The loaded drawings at work, by who drew them. Only used on the server thread. */
-	static final Map<UUID, Set<InkworkEntity>> WORKING = new HashMap<>();
+	/** The drawings that could work, by who drew them, and when each last asked. In the order that they started. Only used on the server thread. */
+	static final Map<UUID, Map<InkworkEntity, Long>> WORKING = new HashMap<>();
 
 	private record Working(Inkwork inkwork, Spell spell) {
 	}
@@ -275,12 +275,15 @@ public class InkworkEntity extends Entity {
 			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && inkwork.unreadable())) {
 				player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
 			}
+			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && Forbidden.refuses(player.level(), inkwork.hearts().stream().map(Inkwork.Sign::symbol).toList()))) {
+				player.sendOverlayMessage(Forbidden.refusal());
+			}
 			this.spells = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).map(inkwork -> new Working(inkwork, Spell.of(inkwork, inkwork.radius()))).toList();
 		}
 	}
 
 	private void work(ServerLevel level) {
-		List<Working> closed = this.spells.stream().filter(spell -> spell.inkwork.rings().stream().allMatch(ring -> this.isClosed(level, ring))).toList();
+		List<Working> closed = this.spells.stream().filter(spell -> spell.inkwork.rings().stream().allMatch(ring -> this.isClosed(level, ring)) && !Forbidden.refuses(level, spell.spell.hearts())).toList();
 		if (!this.takesATurn(level, !closed.isEmpty())) {
 			closed = List.of();
 		}
@@ -311,21 +314,21 @@ public class InkworkEntity extends Entity {
 		}
 	}
 
-	/** Whether its scribe may have this one working too. The ones that worked first go on. */
+	/** Whether its scribe may have this one working too. The ones that started first go on, and the rest wait their turn. */
 	private boolean takesATurn(ServerLevel level, boolean closed) {
-		Set<InkworkEntity> working = WORKING.computeIfAbsent(this.scribe, any -> new LinkedHashSet<>());
+		Map<InkworkEntity, Long> working = WORKING.computeIfAbsent(this.scribe, any -> new LinkedHashMap<>());
 		if (!closed) {
 			working.remove(this);
 			this.refused = false;
 			return false;
 		}
-		working.removeIf(Entity::isRemoved);
-		working.add(this);
-		if (working.size() <= level.getGameRules().get(Rules.WORKING_DRAWINGS)) {
+		// Whatever stopped asking is gone, has another scribe now, or is too far away to work.
+		working.values().removeIf(asked -> level.getGameTime() - asked > TICKS_BETWEEN_CHECKS);
+		working.put(this, level.getGameTime());
+		if (working.keySet().stream().limit(level.getGameRules().get(Rules.WORKING_DRAWINGS)).anyMatch(first -> first == this)) {
 			this.refused = false;
 			return true;
 		}
-		working.remove(this);
 		if (!this.refused && this.scribe != null && level.getServer().getPlayerList().getPlayer(this.scribe) instanceof ServerPlayer player) {
 			player.sendOverlayMessage(Component.translatable("inkmagic.surface.too_many"));
 		}

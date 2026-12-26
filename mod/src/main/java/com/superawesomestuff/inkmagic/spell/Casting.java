@@ -4,7 +4,9 @@ import com.superawesomestuff.inkmagic.copybook.Trials;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -37,6 +39,9 @@ public final class Casting {
 
 	public static void cast(Spell spell, Origin origin) {
 		cast(spell, origin, true);
+		if (origin.caster() != null && !Forbidden.allowed(spell, origin.level()).equals(spell)) {
+			origin.caster().sendOverlayMessage(Forbidden.refusal());
+		}
 	}
 
 	/** @param loud a spell that works for minutes would drown out and hide everything if each casting made a sound and a cloud */
@@ -46,7 +51,7 @@ public final class Casting {
 			pop(origin);
 			return;
 		}
-		Spell spell = Forbidden.allowed(drawn, origin, loud);
+		Spell spell = Forbidden.allowed(drawn, level);
 		if (spell.hearts().isEmpty()) {
 			return;
 		}
@@ -56,13 +61,16 @@ public final class Casting {
 		Reach reach = Reach.of(spell, origin.at(), aim);
 		// Without a caster there's nobody to answer for harm.
 		boolean soft = spell.amount(Symbol.HUSH) > 0 || origin.caster() == null;
+		Set<Entity> hurt = new HashSet<>();
 		for (Entity entity : level.getEntities((Entity) null, reach.box(), entity -> canTouch(origin, entity))) {
 			Vec3 middle = entity.getBoundingBox().getCenter();
 			if (reach.contains(middle) && !(origin.held() && entity == origin.caster() && spell.amount(Symbol.BLOOM) == 0 && spell.amount(Symbol.LOFT) == 0)) {
-				touch(spell, substances, origin, reach, aim, entity, middle, soft);
+				if (touch(spell, substances, origin, reach, aim, entity, middle, soft)) {
+					hurt.add(entity);
+				}
 			}
 		}
-		Forbidden.work(spell, origin, reach);
+		Forbidden.work(spell, origin, reach, hurt);
 		changeBlocks(spell, substances, origin, reach, soft);
 		show(substances, origin, reach, spell.power(), loud);
 	}
@@ -100,7 +108,8 @@ public final class Casting {
 		return aim.scale(Math.cos(off)).add(aside.normalize().scale(Math.sin(off)));
 	}
 
-	private static void touch(Spell spell, List<Substance> substances, Origin origin, Reach reach, Vec3 aim, Entity entity, Vec3 middle, boolean soft) {
+	/** Returns whether it hurt. */
+	private static boolean touch(Spell spell, List<Substance> substances, Origin origin, Reach reach, Vec3 aim, Entity entity, Vec3 middle, boolean soft) {
 		float hush = spell.amount(Symbol.HUSH), force = 0;
 		if (entity instanceof LivingEntity living && origin.caster() != null) {
 			Trials.touched(origin.caster(), living);
@@ -132,6 +141,7 @@ public final class Casting {
 			.add(outward.scale(asked * Math.clamp(spell.amount(Symbol.BLOOM) - spell.amount(Symbol.KNOT), -2, 2)))
 			.add(0, asked * spell.amount(Symbol.LOFT), 0);
 		push(entity, motion.scale(0.5 * spell.power() * (hush > 0 ? 0.5 : 1)));
+		return hurt;
 	}
 
 	private static void push(Entity entity, Vec3 motion) {

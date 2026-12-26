@@ -25,6 +25,10 @@ public class LooseLeafItem extends Item {
 	@Override
 	public InteractionResult use(Level level, Player player, InteractionHand hand) {
 		if (player instanceof ServerPlayer reader) {
+			if (this.forbidden && Forbidden.refuses(reader.level(), Forbidden.HEARTS)) {
+				reader.sendOverlayMessage(Forbidden.refusal());
+				return InteractionResult.FAIL;
+			}
 			List<Symbol> left = new ArrayList<>(List.of(Symbol.values()));
 			left.removeAll(Copybook.foundBy(reader));
 			left.removeIf(symbol -> Forbidden.HEARTS.contains(symbol) != this.forbidden);

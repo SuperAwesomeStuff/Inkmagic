@@ -9,6 +9,7 @@ import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,6 +19,23 @@ import net.minecraft.gametest.framework.GameTestHelper;
 /** What a drawing says. tools/reading/accuracy.sh measures how badly it can be drawn. */
 public class ReadingTests {
 	private static final double UP = -Math.PI / 2;
+
+	/** Rubbing out, rain or a lost block must not turn a harmless spell into a forbidden one. */
+	@GameTest
+	public void whatsLeftOfASymbolIsNeverForbidden(GameTestHelper helper) {
+		for (Symbol symbol : Symbol.values()) {
+			if (symbol.kind == Symbol.Kind.HEART && !Forbidden.HEARTS.contains(symbol) && symbol.shape.size() > 1) {
+				for (int i = 0; i < 24 * symbol.shape.size(); i++) {
+					List<Stroke> strokes = new ArrayList<>(Drawings.symbol(symbol, 0, 0, 0.5, Math.TAU * i / 24));
+					strokes.remove(i % symbol.shape.size());
+					strokes.addAll(Drawings.ring(0));
+					InkworkReader.read(strokes).forEach(inkwork -> inkwork.hearts().forEach(heart ->
+						helper.assertFalse(Forbidden.HEARTS.contains(heart.symbol()), "A part of " + symbol + " reads as " + heart.symbol())));
+				}
+			}
+		}
+		helper.succeed();
+	}
 
 	@GameTest
 	public void everySymbolIsReadInARing(GameTestHelper helper) {

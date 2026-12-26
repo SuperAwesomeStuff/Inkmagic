@@ -22,4 +22,4 @@ A drawing with more than 64 strokes or 6,000 dots isn't read. A full drawing tak
 
 ## How well it reads
 
-`tools/reading/accuracy.sh` draws symbols badly with simulated wobble and prints how many are read correctly, how many become blots and how often a scribble passes for a symbol. Run it after changing a symbol or a limit. It hasn't been checked against drawings made by people.
+`tools/reading/accuracy.sh` draws symbols badly with simulated wobble and prints how many are read correctly, how many become blots, how often a damaged symbol passes for another, and how often a scribble passes for a symbol. Run it after changing a symbol or a limit. It hasn't been checked against drawings made by people.

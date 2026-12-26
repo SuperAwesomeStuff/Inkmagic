@@ -19,6 +19,8 @@ A *heart* sets what the magic does to whatever it reaches. Two or more hearts in
 | Verdure | Nothing | Grows plants |
 | Volt | Hurts most | Melts sand into glass |
 
+Other hearts exist, and are [forbidden](forbidden.md).
+
 ## Marks
 
 | Mark | Effect | *Reversed* |

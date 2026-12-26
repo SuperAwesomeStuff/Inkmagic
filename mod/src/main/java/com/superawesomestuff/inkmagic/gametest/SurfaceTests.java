@@ -3,6 +3,7 @@ package com.superawesomestuff.inkmagic.gametest;
 import static com.superawesomestuff.inkmagic.gametest.Drawings.Mark.out;
 
 import com.superawesomestuff.inkmagic.InkItems;
+import com.superawesomestuff.inkmagic.Rules;
 import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
@@ -28,6 +29,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
@@ -98,18 +100,32 @@ public class SurfaceTests {
 	@GameTest(maxTicks = 600, environment = "inkmagic:one_drawing")
 	public void onlySoManyDrawingsWorkForOnePlayer(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
-		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
+		player.snapTo(helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
+		drawAll(helper, player, new BlockPos(2, 1, 2), Drawings.spell(Symbol.GLOW));
 		InkworkEntity first = only(helper);
 		whenWorking(helper, first, () -> {
-			CompoundTag copy = save(helper, first);
-			copy.remove("UUID"); // Or the world takes it for the first one.
-			InkworkEntity second = load(helper, copy);
+			drawAll(helper, player, new BlockPos(6, 1, 6), Drawings.spell(Symbol.GLOW));
+			InkworkEntity second = drawings(helper).stream().filter(drawing -> drawing != first).findFirst().orElseThrow();
 			helper.runAfterDelay(60, () -> {
 				helper.assertTrue(isWorking(first) && !isWorking(second), "The second one should wait its turn");
-				first.discard();
+				GameRules rules = helper.getLevel().getGameRules();
+				rules.set(Rules.WORKING_DRAWINGS, 2, helper.getLevel().getServer());
 				whenWorking(helper, second, () -> {
-					player.discard();
-					helper.succeed();
+					rules.set(Rules.WORKING_DRAWINGS, 1, helper.getLevel().getServer());
+					helper.runAfterDelay(5, () -> {
+						helper.assertTrue(isWorking(first) && !isWorking(second), "With less room, the one that started first should go on");
+						// Another player adds a line, which makes the first drawing theirs.
+						ServerPlayer friend = helper.makeMockServerPlayerInLevel();
+						friend.snapTo(player.position(), player.getYRot(), player.getXRot());
+						friend.setItemInHand(InteractionHand.MAIN_HAND, player.getMainHandItem().copy());
+						Surfaces.draw(friend, first.surface(), new Stroke(List.of(new Dot(1.4F, 1.4F), new Dot(1.6F, 1.4F))), false);
+						helper.assertTrue(drawings(helper).size() == 2, "The line should join the first drawing");
+						whenWorking(helper, second, () -> {
+							player.discard();
+							friend.discard();
+							helper.succeed();
+						});
+					});
 				});
 			});
 		});
@@ -472,7 +488,11 @@ public class SurfaceTests {
 
 	/** Shrinks a test drawing, which is 200 wide, to a ring with a radius of 1 around the middle of the floor. */
 	private static void drawAll(GameTestHelper helper, ServerPlayer player, List<Stroke> strokes) {
-		Surface surface = new Surface(helper.absolutePos(new BlockPos(4, 1, 4)), Direction.UP);
+		drawAll(helper, player, new BlockPos(4, 1, 4), strokes);
+	}
+
+	private static void drawAll(GameTestHelper helper, ServerPlayer player, BlockPos middle, List<Stroke> strokes) {
+		Surface surface = new Surface(helper.absolutePos(middle), Direction.UP);
 		for (Stroke stroke : strokes) {
 			Surfaces.draw(player, surface, scaled(stroke, 1), false);
 		}
