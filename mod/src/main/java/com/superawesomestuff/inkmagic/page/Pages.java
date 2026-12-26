@@ -163,6 +163,7 @@ public final class Pages {
 		if (!player.isAlive() || player.isSpectator() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page) || !explain(player, inkworks)) {
 			return;
 		}
+		Flare.show(page.getOrDefault(InkItems.DRAWING, PageDrawing.BLANK), inkworks, Origin.inHand(player), 1);
 		page.shrink(1);
 		for (Inkwork inkwork : inkworks) {
 			if (!inkwork.unreadable()) {

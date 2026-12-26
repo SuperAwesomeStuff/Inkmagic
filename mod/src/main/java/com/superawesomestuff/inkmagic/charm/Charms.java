@@ -4,6 +4,7 @@ import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.Inkmagic;
 import com.superawesomestuff.inkmagic.copybook.Copybook;
 import com.superawesomestuff.inkmagic.mixin.LastHurtAccessor;
+import com.superawesomestuff.inkmagic.page.Flare;
 import com.superawesomestuff.inkmagic.page.PageDrawing;
 import com.superawesomestuff.inkmagic.page.Pages;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
@@ -41,6 +42,8 @@ import org.jspecify.annotations.Nullable;
 /** Pages fixed to items. A page is kept with its ring open, and the item closes it for a moment whenever it does its job. */
 public final class Charms {
 	/** Other mods' tools can break many blocks at once, and nobody jumps faster. */
+	/** Seen from further away than a page in the hand. */
+	private static final float FLARE_SIZE = 2;
 	private static final int TICKS_BETWEEN = 5;
 	/** On a block a spell acts for as long as its ink lasts. On an item, each time counts as this much of that. */
 	private static final float SECONDS_A_TIME = 5;
@@ -147,6 +150,7 @@ public final class Charms {
 			if (struck != null) {
 				struck.damageCooldownTime = 0;
 			}
+			Flare.show(charm.drawing(), inkworks, origin.get(), FLARE_SIZE);
 			float wear = 0;
 			for (Inkwork inkwork : inkworks) {
 				if (!inkwork.unreadable()) {

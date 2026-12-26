@@ -6,6 +6,7 @@ import static com.superawesomestuff.inkmagic.gametest.Drawings.Mark.out;
 import com.mojang.serialization.JsonOps;
 import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.page.Pages;
+import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
@@ -73,6 +74,55 @@ public class ThresholdTests {
 			player.discard();
 			helper.succeed();
 		}));
+	}
+
+	@GameTest(maxTicks = 600)
+	public void whoeverOnlyStandsInTheRingStays(GameTestHelper helper) {
+		ServerPlayer player = scribe(helper), friend = helper.makeMockServerPlayerInLevel();
+		draw(helper, player, HERE);
+		draw(helper, player, THERE);
+		whenBothWork(helper, () -> {
+			stand(helper, player, HERE);
+			friend.snapTo(helper.absoluteVec(new Vec3(2.9, 2, 2.5)));
+			helper.runAfterDelay(15, () -> player.setShiftKeyDown(true));
+			helper.startSequence().thenWaitUntil(() -> helper.assertTrue(isAt(helper, player, THERE), "Whoever crouches should go")).thenExecute(() -> {
+				helper.assertTrue(isAt(helper, friend, HERE), "Whoever stands should stay");
+				player.discard();
+				friend.discard();
+			}).thenSucceed();
+		});
+	}
+
+	/** Or the world would wait forever for a drawing that's gone. */
+	@GameTest(maxTicks = 600)
+	public void twoRingsOfOneDrawingBurnOnce(GameTestHelper helper) {
+		ServerPlayer player = scribe(helper);
+		BlockPos beside = new BlockPos(5, 1, 2);
+		draw(helper, player, HERE);
+		draw(helper, player, beside);
+		SurfaceTests.drawAll(helper, player, new BlockPos(4, 1, 2), List.of(new Stroke(List.of(new Dot(50, 80), new Dot(50, 120)))));
+		helper.assertTrue(SurfaceTests.drawings(helper).size() == 1, "The line should join them into one drawing");
+		InkworkEntity both = SurfaceTests.drawings(helper).getFirst();
+		SurfaceTests.whenWorking(helper, both, () -> {
+			stand(helper, player, HERE);
+			helper.runAfterDelay(15, () -> player.setShiftKeyDown(true));
+			helper.startSequence().thenWaitUntil(() -> helper.assertTrue(isAt(helper, player, beside), "It should lead to the other ring")).thenExecute(() -> {
+				helper.assertTrue(both.isRemoved() && !Thresholds.isBurnt(helper.getLevel(), both.getUUID()), "It burnt, and there's nothing left to remember");
+				player.discard();
+			}).thenSucceed();
+		});
+	}
+
+	@GameTest
+	public void nobodyArrivesUnderAThinFloor(GameTestHelper helper) {
+		ServerPlayer player = scribe(helper);
+		stand(helper, player, HERE);
+		remember(helper, player, UUID.randomUUID(), new Vec3(6.5, 6, 6.5), new Vec3(0, -1, 0));
+		helper.assertTrue(Thresholds.refusal(player, inkwork()) == null, "A ring on a ceiling should lead there");
+		helper.setBlock(new BlockPos(6, 5, 6), Blocks.OAK_TRAPDOOR);
+		helper.assertTrue(Thresholds.refusal(player, inkwork()) != null, "The trapdoor is in the way");
+		player.discard();
+		helper.succeed();
 	}
 
 	@GameTest(maxTicks = 600)
@@ -314,7 +364,7 @@ public class ThresholdTests {
 	}
 
 	private static Thresholds.Ring ring(ServerPlayer player, UUID drawing, Vec3 at, Vec3 out) {
-		return Thresholds.ring(drawing, player.getUUID(), inkwork(), at, out);
+		return new Thresholds.Ring(drawing, player.getUUID(), address(inkwork()), at, out, 1);
 	}
 
 	private static void remember(GameTestHelper helper, ServerPlayer player, UUID drawing, Vec3 at) {

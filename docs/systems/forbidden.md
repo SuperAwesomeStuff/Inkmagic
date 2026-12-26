@@ -31,7 +31,7 @@ Hearts that work on what magic shouldn't touch. They're drawn and read like any 
 ## Threshold
 
 - **Two rings that match become one place.** They match when the same player drew both on blocks in the same dimension, with the same hearts and the same kinds of marks, pointing the same way, in or out. How many marks there are, and how big, doesn't matter. If several match, the nearest one counts.
-- **To go through,** stand in one and then crouch for a second. The ring itself counts, up to 1 block from its surface, whatever else the spell reaches. Anyone can use it, not only its scribe. Up to 16 creatures and items in the ring come along, by the rules for [who a spell may touch](spells.md#who-a-spell-may-touch). Other players only go if they crouch too.
+- **To go through,** stand in one and then crouch for a second. The ring itself counts, up to 1 block from its surface, whatever else the spell reaches. If rings are joined, only the biggest one counts. Anyone can use it, not only its scribe. Up to 16 creatures and items in the ring come along, by the rules for [who a spell may touch](spells.md#who-a-spell-may-touch). Other players only go if they crouch too.
 - **A page or a [charm](charms.md)** takes its caster to the ring that matches, and nobody else. A page that matches no ring is kept.
 - **Both drawings burn away** once someone has gone through, with everything else drawn on them. From a page or a charm, that's the one drawing.
 - **The marks are only an address.** They don't push anything. Other hearts in the same spell still do their part with them, and wear the ring.

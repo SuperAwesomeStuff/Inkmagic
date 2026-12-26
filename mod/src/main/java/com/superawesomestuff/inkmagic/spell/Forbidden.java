@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-/** Hearts that work on what magic shouldn't touch. They're found in dangerous places, always cost the caster, and a game rule turns them off. */
+/** Hearts that work on what magic shouldn't touch. They're found in dangerous places, each has a price, and a game rule turns them off. */
 public final class Forbidden {
 	public static final Set<Symbol> HEARTS = Arrays.stream(Symbol.values()).filter(symbol -> symbol.forbidden).collect(Collectors.toUnmodifiableSet());
 	/** Health for each creature at a power of 1: once from a page, and each half second from a drawing that keeps working. */

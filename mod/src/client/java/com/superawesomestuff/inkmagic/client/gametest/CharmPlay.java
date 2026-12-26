@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.minecraft.client.CameraType;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
@@ -49,6 +50,17 @@ final class CharmPlay {
 			throw new AssertionError("A second jump should only work with the charm: " + plain + " blocks high without and " + charmed + " with it (" + where + ")");
 		}
 		double ground = height(context);
+		context.runOnClient(minecraft -> minecraft.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
+		server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().connection.teleport(s.getPlayerList().getPlayers().getFirst().getX(), ground, s.getPlayerList().getPlayers().getFirst().getZ(), 0, -50));
+		context.waitTicks(5);
+		context.getInput().holdKeyFor(options -> options.keyJump, 2);
+		context.waitTicks(4);
+		context.getInput().holdKeyFor(options -> options.keyJump, 2);
+		context.waitTicks(3);
+		Pixels.shoot(context, "charm-" + where);
+		context.runOnClient(minecraft -> minecraft.options.setCameraType(CameraType.FIRST_PERSON));
+		context.waitTicks(40);
+		context.waitFor(minecraft -> minecraft.player.onGround());
 		// A dedicated server kicks players who stay up for 80 ticks, unless it knows that a spell is what holds them.
 		context.getInput().holdKeyFor(options -> options.keyJump, 2);
 		context.waitTicks(5);
