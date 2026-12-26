@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -81,7 +82,9 @@ public final class Charms {
 	private static void hit(LivingEntity hurt, DamageSource source) {
 		// Only a blow by hand. The spell of a charm hurts too, and would set itself off again.
 		if (source.is(DamageTypeTags.IS_PLAYER_ATTACK) && source.getEntity() instanceof ServerPlayer player) {
-			setOff(player, player.getMainHandItem(), Job.HIT, () -> struck(player, hurt.getBoundingBox().getCenter()), hurt);
+			// A charging spear or a spinning trident may be in the other hand.
+			ItemStack weapon = player.getUseItem().has(DataComponents.KINETIC_WEAPON) ? player.getUseItem() : player.getWeaponItem();
+			setOff(player, weapon, Job.HIT, () -> struck(player, hurt.getBoundingBox().getCenter()), hurt);
 		}
 	}
 

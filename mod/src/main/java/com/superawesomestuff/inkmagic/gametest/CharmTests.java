@@ -14,6 +14,7 @@ import com.superawesomestuff.inkmagic.spell.Push;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
@@ -21,6 +22,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -166,6 +168,30 @@ public class CharmTests {
 			float left = struck.getHealth();
 			struck.hurtServer(helper.getLevel(), helper.getLevel().damageSources().generic(), 3);
 			helper.assertTrue(struck.getHealth() == left, "The pause after the blow should still stop a weaker hit");
+			player.discard();
+		});
+	}
+
+	@GameTest(maxTicks = 200)
+	public void aChargingSpearInTheOffHandCastsItsOwnCharm(GameTestHelper helper) {
+		strikeFromTheOffHand(helper, Items.IRON_SPEAR, (player, spear) -> player.startUsingItem(InteractionHand.OFF_HAND));
+	}
+
+	@GameTest(maxTicks = 200)
+	public void aSpinningTridentInTheOffHandCastsItsOwnCharm(GameTestHelper helper) {
+		strikeFromTheOffHand(helper, Items.TRIDENT, (player, trident) -> player.startAutoSpinAttack(20, 8, trident));
+	}
+
+	private static void strikeFromTheOffHand(GameTestHelper helper, Item weapon, BiConsumer<ServerPlayer, ItemStack> start) {
+		ServerPlayer player = player(helper);
+		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
+		player.setItemInHand(InteractionHand.MAIN_HAND, charmed(Items.IRON_SWORD, drawing(Symbol.EMBER)));
+		player.setItemInHand(InteractionHand.OFF_HAND, charmed(weapon, drawing(Symbol.GLOW)));
+		start.accept(player, player.getOffhandItem());
+		pig.hurtServer(helper.getLevel(), helper.getLevel().damageSources().playerAttack(player), 1);
+		helper.succeedWhen(() -> {
+			helper.assertTrue(player.getOffhandItem().get(InkItems.CHARM).worn() > 0 && pig.hasEffect(MobEffects.GLOWING), "The weapon that struck should cast");
+			helper.assertTrue(player.getMainHandItem().get(InkItems.CHARM).worn() == 0 && !pig.isOnFire(), "The sword did nothing");
 			player.discard();
 		});
 	}
