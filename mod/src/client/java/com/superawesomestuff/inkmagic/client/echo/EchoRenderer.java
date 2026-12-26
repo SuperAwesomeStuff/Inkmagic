@@ -23,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -62,7 +63,8 @@ public class EchoRenderer implements BlockEntityRenderer<EchoEntity, EchoRendere
 		for (BlockStateModelPart part : parts) {
 			for (Direction side : Direction.values()) {
 				// Without this, the sides between two echoes would show through both.
-				if (!level.getBlockState(pos.relative(side)).is(EchoBlock.ECHO)) {
+				BlockPos beside = pos.relative(side);
+				if (!(level.getBlockEntity(beside) instanceof EchoEntity other) || !Block.isFaceFull(other.past().getShape(level, beside), side.getOpposite())) {
 					add(part.getQuads(side), level, pos, past, strength, state);
 				}
 			}

@@ -29,7 +29,8 @@ import net.minecraft.world.phys.Vec3;
 /** Makes a spell happen once. Marks decide where it reaches and how it moves things, and hearts what it does to them. */
 public final class Casting {
 	/** How many blocks one casting may look at and change. */
-	private static final int MOST_LOOKED_AT = 4000, MOST_CHANGED = 48;
+	static final int MOST_LOOKED_AT = 4000;
+	private static final int MOST_CHANGED = 48;
 	/** A beam shows from this far out, or its start would cover the caster's whole screen. */
 	private static final double CLEAR_VIEW = 2;
 	private static final double MOST_WAVER = Math.toRadians(35);

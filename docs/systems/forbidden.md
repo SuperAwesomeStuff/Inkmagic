@@ -24,8 +24,8 @@ Hearts that work on what magic shouldn't touch. They're drawn and read like any 
 - **Echoes wear off** after half as long as the same ink would work on a block, so between about 1 and 5 minutes. Tarry changes that. They flicker for 3 seconds first. Another casting in that time renews them, so a drawing that keeps working holds a bridge up.
 - **A real block goes straight into its own echo**, so a wall can be built again along its ghost.
 - Each echo costs a little hunger, about 5 for each point of food or saturation. With nothing left to go hungry with, no more come. In creative mode it's free.
-- Echoes only appear in air, fire and flowing water or lava, and never inside a creature. They follow the rules for [changing blocks](spells.md#what-a-spell-may-change).
-- Blocks that held something, such as chests, don't come back. The world remembers the latest 20,000 losses in each dimension, and forgets them when it's closed.
+- Echoes only appear in air, fire and flowing water or lava, and never inside a creature or over a [drawing](surfaces.md). They follow the rules for [changing blocks](spells.md#what-a-spell-may-change).
+- Blocks that held something, such as chests, don't come back, and neither do the heads of pistons. The world remembers the latest 20,000 losses in each dimension, and forgets them when it's closed.
 
 ## Finding it
 

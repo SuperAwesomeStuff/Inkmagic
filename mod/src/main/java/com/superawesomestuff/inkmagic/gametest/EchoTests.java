@@ -1,11 +1,16 @@
 package com.superawesomestuff.inkmagic.gametest;
 
+import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.echo.EchoBlock;
 import com.superawesomestuff.inkmagic.echo.EchoEntity;
+import com.superawesomestuff.inkmagic.reading.Dot;
+import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import com.superawesomestuff.inkmagic.surface.Surface;
+import com.superawesomestuff.inkmagic.surface.Surfaces;
 import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -63,7 +68,7 @@ public class EchoTests {
 			lose(helper, pos, Blocks.STONE);
 		}
 		Casting.cast(new Spell(List.of(Symbol.YORE), Map.of(), 2, 1, 60, 0, 0), Origin.inHand(player));
-		long echoes = BlockPos.betweenClosedStream(3, 1, 3, 5, 3, 5).filter(pos -> helper.getBlockState(pos).is(EchoBlock.ECHO)).count();
+		long echoes = echoes(helper);
 		helper.assertTrue(echoes == 5, "One point of food should be enough for 5 echoes, not " + echoes);
 		for (int i = 0; i < 3; i++) {
 			player.getFoodData().tick(player);
@@ -122,6 +127,68 @@ public class EchoTests {
 			player.discard();
 			helper.succeed();
 		});
+	}
+
+	/** The world forgets what it lost after a day, or when it's closed. */
+	@GameTest(maxTicks = 200)
+	public void anEchoIsRenewedEvenIfItsBlockIsForgotten(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		EchoBlock.place(helper.getLevel(), helper.absolutePos(HERE), Blocks.STONE.defaultBlockState(), 80);
+		helper.runAfterDelay(50, () -> cast(player, 60));
+		helper.runAfterDelay(100, () -> {
+			helper.assertTrue(echo(helper, HERE).past().is(Blocks.STONE), "The echo itself knows what it's of");
+			player.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void castingsInOneTickAllCostHunger(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		player.getFoodData().setFoodLevel(1);
+		player.getFoodData().setSaturation(0);
+		for (BlockPos pos : BlockPos.betweenClosed(3, 1, 3, 5, 3, 5)) {
+			lose(helper, pos, Blocks.STONE);
+		}
+		for (int i = 0; i < 4; i++) {
+			Casting.cast(new Spell(List.of(Symbol.YORE), Map.of(), 2, 1, 60, 0, 0), Origin.inHand(player));
+		}
+		long echoes = echoes(helper);
+		helper.assertTrue(echoes == 5, "One point of food should be enough for 5 echoes, not " + echoes);
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aPistonThatPullsBackLosesNothing(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		lose(helper, HERE, Blocks.PISTON_HEAD);
+		cast(player, 60);
+		helper.assertBlockPresent(Blocks.AIR, HERE);
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest
+	public void echoesDontCoverDrawings(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		helper.setBlock(HERE.below(), Blocks.STONE);
+		lose(helper, HERE, Blocks.STONE);
+		lose(helper, HERE.east(), Blocks.STONE);
+		ItemStack pen = new ItemStack(InkItems.PEN);
+		pen.set(InkItems.INK, InkItems.FULL_PEN);
+		player.setItemInHand(InteractionHand.MAIN_HAND, pen);
+		Surfaces.draw(player, new Surface(helper.absolutePos(HERE.below()), Direction.UP), new Stroke(List.of(new Dot(0.3F, 0.3F), new Dot(0.7F, 0.7F))), false);
+		helper.assertEntityPresent(Surfaces.INKWORK);
+		Casting.cast(new Spell(List.of(Symbol.YORE), Map.of(), 2, 1, 60, 0, 0), Origin.inHand(player));
+		helper.assertBlockPresent(Blocks.AIR, HERE);
+		helper.assertBlockPresent(EchoBlock.ECHO, HERE.east());
+		player.discard();
+		helper.succeed();
+	}
+
+	private static long echoes(GameTestHelper helper) {
+		return BlockPos.betweenClosedStream(3, 1, 3, 5, 3, 5).filter(pos -> helper.getBlockState(pos).is(EchoBlock.ECHO)).count();
 	}
 
 	@GameTest

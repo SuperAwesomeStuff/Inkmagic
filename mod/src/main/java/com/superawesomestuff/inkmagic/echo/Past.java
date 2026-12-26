@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -30,9 +31,9 @@ public final class Past {
 	static void register() {
 	}
 
-	/** Runs for every block that changes anywhere, so it has to be quick. */
+	/** Runs for every block that changes anywhere, so it has to be quick. A piston that pulls back hasn't lost its head. */
 	public static void changed(ServerLevel level, BlockPos pos, BlockState old, BlockState now) {
-		if (now.canBeReplaced() && old.isSolid() && !old.hasBlockEntity()) {
+		if (now.canBeReplaced() && old.isSolid() && !old.hasBlockEntity() && !old.is(Blocks.PISTON_HEAD)) {
 			Past past = level.getAttachedOrCreate(PAST, Past::new);
 			past.lost.putAndMoveToLast(pos.asLong(), new Lost(old, level.getGameTime()));
 			if (past.lost.size() > MOST) {
