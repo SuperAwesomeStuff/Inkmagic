@@ -1,7 +1,6 @@
 import com.superawesomestuff.inkmagic.reading.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
 /** Draws every symbol badly, thousands of times, and counts what the reader makes of it. Run with tools/reading/accuracy.sh. */
@@ -321,7 +320,7 @@ class Accuracy {
 	static void parts() {
 		for (double wobble : new double[] {0, 0.5, 1}) {
 			Map<String, Integer> read = new ConcurrentHashMap<>();
-			AtomicInteger forbidden = new AtomicInteger();
+			Map<String, Integer> forbidden = new ConcurrentHashMap<>();
 			IntStream.range(0, Symbol.values().length * DRAWINGS).parallel().forEach(i -> {
 				Symbol symbol = Symbol.values()[i / DRAWINGS];
 				Random random = new Random(i * 17L + 3);
@@ -341,11 +340,13 @@ class Accuracy {
 				if (!left.isEmpty()) {
 					SymbolReader.read(symbol.kind, left).filter(sign -> sign.symbol() != symbol).ifPresent(sign -> {
 						read.merge(symbol + " as " + sign.symbol(), 1, Integer::sum);
-						forbidden.addAndGet(sign.symbol().forbidden ? 1 : 0);
+						if (sign.symbol().forbidden) {
+							forbidden.merge(symbol + " as " + sign.symbol(), 1, Integer::sum);
+						}
 					});
 				}
 			});
-			System.out.printf("damaged symbols taken for another, wobble %.1f: %.2f%%, for a forbidden one: %d %s%n", wobble, 100.0 * read.values().stream().mapToInt(n -> n).sum() / Symbol.values().length / DRAWINGS, forbidden.get(),
+			System.out.printf("damaged symbols taken for another, wobble %.1f: %.2f%%, for a forbidden one: %s, most: %s%n", wobble, 100.0 * read.values().stream().mapToInt(n -> n).sum() / Symbol.values().length / DRAWINGS, forbidden,
 				read.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(8).toList());
 		}
 	}

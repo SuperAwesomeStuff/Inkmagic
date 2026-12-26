@@ -9,6 +9,7 @@ import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Forbidden;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import com.superawesomestuff.inkmagic.threshold.Thresholds;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -146,6 +147,12 @@ public final class Pages {
 		}
 		if (inkworks.stream().filter(inkwork -> !inkwork.unreadable()).allMatch(inkwork -> Forbidden.refuses(player.level(), inkwork.hearts().stream().map(Inkwork.Sign::symbol).toList()))) {
 			player.sendOverlayMessage(Forbidden.refusal());
+			return false;
+		}
+		List<Component> nowhere = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).map(inkwork -> Spell.of(inkwork, 1))
+			.map(spell -> Thresholds.onlyWaits(spell) ? Optional.ofNullable(Thresholds.refusal(player, spell)) : Optional.<Component>empty()).flatMap(Optional::stream).toList();
+		if (nowhere.size() == inkworks.stream().filter(inkwork -> !inkwork.unreadable()).count()) {
+			player.sendOverlayMessage(nowhere.getFirst());
 			return false;
 		}
 		return true;

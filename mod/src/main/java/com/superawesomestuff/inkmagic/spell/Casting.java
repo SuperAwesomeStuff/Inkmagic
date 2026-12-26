@@ -2,10 +2,12 @@ package com.superawesomestuff.inkmagic.spell;
 
 import com.superawesomestuff.inkmagic.copybook.Trials;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.threshold.Thresholds;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -59,6 +61,11 @@ public final class Casting {
 		// Weakest first: the pause after a hit remembers the last one, so ending on the hardest keeps quick casts from adding up.
 		List<Substance> substances = spell.hearts().stream().map(Substance::of).sorted(Comparator.comparingDouble(substance -> substance.harm)).toList();
 		Vec3 aim = waver(origin.aim(spell), spell.steadiness(), level.getRandom());
+		if (Thresholds.onlyWaits(spell)) {
+			// Its marks are only there to match another ring's.
+			reachOver(spell, substances, origin, loud);
+			return;
+		}
 		Reach reach = Reach.of(spell, origin.at(), aim);
 		// Without a caster there's nobody to answer for harm.
 		boolean soft = spell.amount(Symbol.HUSH) > 0 || origin.caster() == null;
@@ -74,6 +81,12 @@ public final class Casting {
 		Forbidden.work(spell, origin, reach, hurt);
 		changeBlocks(spell, substances, origin, reach, soft);
 		show(substances, origin, reach, spell.power(), loud);
+	}
+
+	private static void reachOver(Spell spell, List<Substance> substances, Origin origin, boolean loud) {
+		Reach front = Reach.of(new Spell(spell.hearts(), Map.of(), spell.power(), 1, spell.seconds(), 0, 0), origin.at(), origin.out());
+		Forbidden.work(spell, origin, front, Set.of());
+		show(substances, origin, front, spell.power(), loud);
 	}
 
 	/** A ring with nothing in it lets go of its magic at once: a harmless push. */
@@ -234,7 +247,7 @@ public final class Casting {
 			case RIME -> Blocks.PACKED_ICE;
 			case VERDURE -> Blocks.MOSS_BLOCK;
 			case GLOW -> Blocks.LIGHT;
-			case EMBER, TIDE, GALE, VOLT, MARROW, YORE -> Blocks.AIR;
+			case EMBER, TIDE, GALE, VOLT, MARROW, YORE, THRESHOLD -> Blocks.AIR;
 		};
 	}
 

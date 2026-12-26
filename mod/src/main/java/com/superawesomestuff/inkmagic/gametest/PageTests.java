@@ -130,7 +130,7 @@ public class PageTests {
 		helper.succeed();
 	}
 
-	private static ServerPlayer scribe(GameTestHelper helper, int pages, float ink) {
+	static ServerPlayer scribe(GameTestHelper helper, int pages, float ink) {
 		ServerPlayer player = helper.makeMockServerPlayerInLevel();
 		player.setGameMode(GameType.SURVIVAL);
 		return equip(player, pages, ink);
@@ -151,7 +151,7 @@ public class PageTests {
 	}
 
 	/** Scales a test drawing, which is 200 wide, to a page. */
-	private static PageDrawing page(List<Stroke> strokes) {
+	static PageDrawing page(List<Stroke> strokes) {
 		float scale = PageDrawing.SIZE / 220F;
 		return new PageDrawing(InkworkReader.VERSION, strokes.stream()
 			.map(stroke -> new Stroke(stroke.dots().stream().map(dot -> new Dot((dot.x() + 10) * scale, (dot.y() + 10) * scale)).toList())).toList());

@@ -16,6 +16,7 @@ public class ServerPlayClientTest implements FabricClientGameTest {
 			WorldPlay.play(context, server, "server");
 			PagePlay.play(context, server, "server");
 			EchoPlay.play(context, server, "server");
+			ThresholdPlay.play(context, server, "server");
 			SurfacePlay.play(context, server, "server");
 			CharmPlay.play(context, server, "server");
 			CopybookPlay.play(context, server, "server");

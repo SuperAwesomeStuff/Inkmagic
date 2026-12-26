@@ -9,6 +9,7 @@ import com.superawesomestuff.inkmagic.mixin.ExhaustionAccessor;
 import com.superawesomestuff.inkmagic.mixin.LastHurtAccessor;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
+import com.superawesomestuff.inkmagic.threshold.Thresholds;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -81,6 +82,9 @@ public final class Forbidden {
 		}
 		if (spell.hearts().contains(Symbol.YORE)) {
 			bringBack(spell, origin, caster, reach);
+		}
+		if (spell.hearts().contains(Symbol.THRESHOLD)) {
+			Thresholds.cast(spell, origin, caster, reach.box(), entity -> reach.contains(entity.getBoundingBox().getCenter()), entity -> Casting.canTouch(origin, entity));
 		}
 	}
 

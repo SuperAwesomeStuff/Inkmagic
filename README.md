@@ -2,7 +2,7 @@
 
 A magic mod for Minecraft Java Edition, inspired by the manga and anime Witch Hat Atelier.
 
-**Status:** designed, and being built. You can draw spells on pages and on blocks, and fix pages to boots, tools, weapons and shields. A copybook teaches the symbols. Forbidden magic is only partly built.
+**Status:** designed, and being built. You can draw spells on pages and on blocks, and fix pages to boots, tools, weapons and shields. A copybook teaches the symbols. Forbidden magic is hidden in the world for those who look.
 
 ## Documentation
 

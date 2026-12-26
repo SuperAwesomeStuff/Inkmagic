@@ -214,7 +214,8 @@ public class SpellTests {
 	@GameTest
 	public void everyHeartPullsWithAReversedLance(GameTestHelper helper) {
 		for (Symbol heart : Symbol.values()) {
-			if (heart.kind == Symbol.Kind.HEART) {
+			// The marks of a threshold are an address.
+			if (heart.kind == Symbol.Kind.HEART && heart != Symbol.THRESHOLD) {
 				Pig pig = pig(helper);
 				cast(helper, spell(heart, in(Symbol.LANCE), in(Symbol.LANCE)));
 				helper.assertTrue(pig.getDeltaMovement().x < -0.05, heart + " should pull: " + pig.getDeltaMovement());
