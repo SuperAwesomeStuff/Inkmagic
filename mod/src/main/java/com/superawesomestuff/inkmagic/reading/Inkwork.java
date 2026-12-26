@@ -22,6 +22,11 @@ public record Inkwork(Ring ring, List<Sign> hearts, List<Sign> marks, List<Dot> 
 		}
 	}
 
+	/** There's something in the ring, but no heart that can be made out. An empty ring is a spell of its own, and this isn't one. */
+	public boolean unreadable() {
+		return this.hearts.isEmpty() && !this.blots.isEmpty();
+	}
+
 	/** From 0 to 1. The ring counts for as much as all the symbols together, and every blot as an unreadable symbol. */
 	public float neatness() {
 		int signs = this.hearts.size() + this.marks.size() + this.blots.size();

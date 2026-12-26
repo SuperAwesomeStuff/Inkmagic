@@ -318,6 +318,41 @@ public class SurfaceTests {
 		helper.succeed();
 	}
 
+	/** The client sends a slow line in pieces, and those of a wide ring are never near its heart. */
+	@GameTest(maxTicks = 600)
+	public void aWideRingDrawnSlowlyKeepsItsHeart(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		player.snapTo(helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
+		Surface surface = at(helper, 4, 4);
+		List<Stroke> strokes = Drawings.symbol(Symbol.GLOW, 0, 0, 0.5, 0);
+		for (Stroke stroke : strokes) {
+			Surfaces.draw(player, surface, scaled(stroke, 2.8F), false);
+		}
+		for (int i = 0; i < 16; i++) {
+			Surfaces.draw(player, surface, scaled(Drawings.arc(Math.TAU * i / 16, Math.TAU * (i + 1) / 16), 2.8F), i > 0);
+		}
+		InkworkEntity inkwork = only(helper);
+		helper.assertTrue(inkwork.strokes().size() == strokes.size() + 1, "The ring should be one stroke, not part of " + inkwork.strokes().size());
+		whenWorking(helper, inkwork, () -> {
+			player.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 600)
+	public void aRingAroundAScribbleKeepsItsInk(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		List<Stroke> strokes = new ArrayList<>(List.of(new Stroke(List.of(new Dot(80, 100), new Dot(120, 101)))));
+		strokes.addAll(Drawings.ring(0));
+		drawAll(helper, player, strokes);
+		InkworkEntity inkwork = only(helper);
+		helper.runAfterDelay(200, () -> {
+			helper.assertTrue(inkwork.isAlive() && inkwork.strokes().size() == 2 && !isWorking(inkwork), "A heart that can't be read should wait to be mended");
+			player.discard();
+			helper.succeed();
+		});
+	}
+
 	@GameTest(maxTicks = 600)
 	public void aDrawingDoesntHoldDownPlates(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
@@ -405,8 +440,12 @@ public class SurfaceTests {
 	private static void drawAll(GameTestHelper helper, ServerPlayer player, List<Stroke> strokes) {
 		Surface surface = new Surface(helper.absolutePos(new BlockPos(4, 1, 4)), Direction.UP);
 		for (Stroke stroke : strokes) {
-			Surfaces.draw(player, surface, new Stroke(stroke.dots().stream().map(dot -> new Dot(dot.x() / 100 - 0.5F, dot.y() / 100 - 0.5F)).toList()), false);
+			Surfaces.draw(player, surface, scaled(stroke, 1), false);
 		}
+	}
+
+	private static Stroke scaled(Stroke stroke, float radius) {
+		return new Stroke(stroke.dots().stream().map(dot -> new Dot((dot.x() / 100 - 1) * radius + 0.5F, (dot.y() / 100 - 1) * radius + 0.5F)).toList());
 	}
 
 	private static List<InkworkEntity> drawings(GameTestHelper helper) {

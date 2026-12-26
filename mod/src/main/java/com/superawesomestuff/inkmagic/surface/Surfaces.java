@@ -60,6 +60,8 @@ public final class Surfaces {
 	private static final float LONGEST = 40;
 	/** A hand moves a pen over a few hundred dots a second. */
 	private static final int MOST_DOTS_A_SECOND = 3000;
+	/** The shortest line still has to be compared with all the ink around it. */
+	private static final int LEAST_COUNTED = 20;
 	private static final Map<ServerPlayer, Handled> HANDLED = new WeakHashMap<>();
 
 	/** How many dots of a player's lines were handled in a second. */
@@ -97,7 +99,7 @@ public final class Surfaces {
 	private static boolean hasTime(ServerPlayer player, Stroke stroke) {
 		long second = player.level().getGameTime() / 20;
 		Handled before = HANDLED.get(player);
-		int dots = stroke.dots().size() + (int) Math.min(stroke.length() / FILLED, MOST_DOTS_A_SECOND) + (before != null && before.second == second ? before.dots : 0);
+		int dots = Math.max(stroke.dots().size(), LEAST_COUNTED) + (int) Math.min(stroke.length() / FILLED, MOST_DOTS_A_SECOND) + (before != null && before.second == second ? before.dots : 0);
 		HANDLED.put(player, new Handled(second, dots));
 		return dots <= MOST_DOTS_A_SECOND;
 	}
@@ -138,8 +140,8 @@ public final class Surfaces {
 			player.sendOverlayMessage(Component.translatable("inkmagic.surface.refused"));
 			return;
 		}
-		List<InkworkEntity> nearby = near(level, surface), joined = nearby.stream().filter(inkwork -> inkwork.isNear(surface, stroke, NEAR)).toList();
-		if (!joined.stream().allMatch(inkwork -> inkwork.reaches(surface, stroke))) {
+		List<InkworkEntity> nearby = near(level, surface), joined = joined(nearby, surface, stroke);
+		if (!InkworkEntity.isWithin(joined, surface, stroke)) {
 			player.sendOverlayMessage(Component.translatable("inkmagic.surface.far"));
 			return;
 		}
@@ -189,6 +191,19 @@ public final class Surfaces {
 			}
 		}
 		return InteractionResult.PASS;
+	}
+
+	/**
+	 * The drawings that a line is near, and any that lie inside or across those. A wide ring comes in pieces that are far from
+	 * its heart, and is still meant to go around it.
+	 */
+	private static List<InkworkEntity> joined(List<InkworkEntity> nearby, Surface surface, Stroke stroke) {
+		List<InkworkEntity> joined = new ArrayList<>(nearby.stream().filter(inkwork -> inkwork.isNear(surface, stroke, NEAR)).toList());
+		for (int i = 0; i < joined.size(); i++) {
+			AABB box = joined.get(i).getBoundingBox();
+			nearby.stream().filter(inkwork -> !joined.contains(inkwork) && inkwork.getBoundingBox().intersects(box)).toList().forEach(joined::add);
+		}
+		return joined;
 	}
 
 	/** Every drawing on the same surface that could reach this far. */

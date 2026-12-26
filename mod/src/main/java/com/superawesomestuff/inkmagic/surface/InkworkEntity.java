@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -121,18 +122,22 @@ public class InkworkEntity extends Entity {
 		return stroke.dots().stream().anyMatch(dot -> box.contains(surface.toWorld(dot))) || box.intersects(box(surface, List.of(stroke)));
 	}
 
-	/** Whether a line stays close enough to where the drawing started. */
-	boolean reaches(Surface surface, Stroke stroke) {
-		return moved(stroke, surface, this.surface).dots().stream().allMatch(dot -> Math.abs(dot.x()) < FURTHEST && Math.abs(dot.y()) < FURTHEST);
+	/** Whether all of these stays close enough to where the first drawing started to be one. */
+	static boolean isWithin(List<InkworkEntity> joined, Surface surface, Stroke stroke) {
+		return together(joined, surface, stroke).stream().flatMap(ink -> ink.dots().stream()).allMatch(dot -> Math.abs(dot.x()) < FURTHEST && Math.abs(dot.y()) < FURTHEST);
 	}
 
-	/** Whether these drawings and a line fit in one. */
+	/** Whether these drawings and a line are little enough ink for one. */
 	static boolean canHold(List<InkworkEntity> joined, Surface surface, Stroke stroke) {
+		List<Stroke> all = together(joined, surface, stroke);
+		return all.size() <= InkworkReader.MOST_STROKES_READ && InkStrokes.dots(all) <= InkworkReader.MOST_DOTS_READ;
+	}
+
+	private static List<Stroke> together(List<InkworkEntity> joined, Surface surface, Stroke stroke) {
 		Surface into = joined.isEmpty() ? surface : joined.getFirst().surface;
 		List<Stroke> all = new ArrayList<>(List.of(moved(stroke, surface, into)));
 		joined.forEach(inkwork -> inkwork.strokes.forEach(ink -> all.add(moved(ink, inkwork.surface, into))));
-		return all.size() <= InkworkReader.MOST_STROKES_READ && InkStrokes.dots(all) <= InkworkReader.MOST_DOTS_READ
-			&& all.stream().flatMap(ink -> ink.dots().stream()).allMatch(dot -> Math.abs(dot.x()) < FURTHEST && Math.abs(dot.y()) < FURTHEST);
+		return all;
 	}
 
 	/**
@@ -256,7 +261,11 @@ public class InkworkEntity extends Entity {
 	/** What the ink said when it was read. It may have changed since, and then it's read again. */
 	void understand(List<Stroke> read, List<Inkwork> inkworks) {
 		if (read == this.strokes) {
-			this.spells = inkworks.stream().map(inkwork -> new Working(inkwork.ring(), Spell.of(inkwork, inkwork.ring().radius()))).toList();
+			ServerPlayer player = this.level() instanceof ServerLevel level && this.scribe != null ? level.getServer().getPlayerList().getPlayer(this.scribe) : null;
+			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.ring().closed() && inkwork.unreadable())) {
+				player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
+			}
+			this.spells = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).map(inkwork -> new Working(inkwork.ring(), Spell.of(inkwork, inkwork.ring().radius()))).toList();
 		}
 	}
 

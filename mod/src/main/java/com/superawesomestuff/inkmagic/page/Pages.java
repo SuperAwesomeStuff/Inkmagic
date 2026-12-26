@@ -119,8 +119,13 @@ public final class Pages {
 		if (inkworks.isEmpty() || !player.isAlive() || player.isSpectator() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page)) {
 			return;
 		}
+		List<Inkwork> spells = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).toList();
+		if (spells.isEmpty()) {
+			player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
+			return;
+		}
 		page.shrink(1);
-		for (Inkwork inkwork : inkworks) {
+		for (Inkwork inkwork : spells) {
 			Casting.cast(Spell.of(inkwork, inkwork.ring().radius() * PageDrawing.BLOCKS), Origin.inHand(player));
 		}
 	}
