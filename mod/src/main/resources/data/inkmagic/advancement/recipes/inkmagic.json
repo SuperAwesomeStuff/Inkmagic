@@ -1,0 +1,39 @@
+{
+	"parent": "minecraft:recipes/root",
+	"criteria": {
+		"has_gall": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [
+					{
+						"items": "inkmagic:oak_gall"
+					}
+				]
+			}
+		},
+		"has_leaf": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [
+					{
+						"items": "inkmagic:loose_leaf"
+					}
+				]
+			}
+		}
+	},
+	"requirements": [
+		[
+			"has_gall",
+			"has_leaf"
+		]
+	],
+	"rewards": {
+		"recipes": [
+			"inkmagic:pen",
+			"inkmagic:page",
+			"inkmagic:ink_bottle",
+			"inkmagic:copybook"
+		]
+	}
+}

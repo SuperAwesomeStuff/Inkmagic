@@ -1,6 +1,8 @@
 package com.superawesomestuff.inkmagic.surface;
 
 import com.mojang.serialization.Codec;
+import com.superawesomestuff.inkmagic.copybook.Copybook;
+import com.superawesomestuff.inkmagic.copybook.Trials;
 import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
@@ -277,7 +279,12 @@ public class InkworkEntity extends Entity {
 		}
 		this.nextCast = level.getGameTime() + TICKS_BETWEEN_CASTS;
 		for (Working spell : closed) {
-			Casting.cast(spell.spell, this.origin(level, spell.inkwork.ring()), this.casts % CASTS_BETWEEN_SOUNDS == 0);
+			Origin origin = this.origin(level, spell.inkwork.ring());
+			Casting.cast(spell.spell, origin, this.casts % CASTS_BETWEEN_SOUNDS == 0);
+			if (origin.caster() != null) {
+				Copybook.learnFrom(origin.caster(), spell.inkwork);
+				Trials.worked(origin.caster(), spell.inkwork, origin.at());
+			}
 		}
 		this.casts++;
 		this.setWorn(this.worn + (float) closed.stream().mapToDouble(spell -> TICKS_BETWEEN_CASTS / (20 * spell.spell.seconds())).max().orElseThrow());

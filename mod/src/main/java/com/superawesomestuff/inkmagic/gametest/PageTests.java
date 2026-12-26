@@ -42,7 +42,7 @@ public class PageTests {
 	public void closingTheRingCastsAtOnce(GameTestHelper helper) {
 		ServerPlayer player = scribe(helper, 1, InkItems.FULL_PEN);
 		Pages.save(player, page(Drawings.spell(Symbol.GLOW, out(Symbol.LANCE))));
-		helper.succeedWhen(() -> helper.assertTrue(player.getMainHandItem().isEmpty(), "A page with a whole ring should go off"));
+		helper.succeedWhen(() -> helper.assertTrue(player.getInventory().countItem(InkItems.PAGE) == 0, "A page with a whole ring should go off"));
 	}
 
 	@GameTest
@@ -72,7 +72,7 @@ public class PageTests {
 		ServerPlayer player = scribe(helper, 1, InkItems.FULL_PEN);
 		Pages.save(player, page(spellWithGap()));
 		Pages.save(player, page(Drawings.spell(Symbol.GALE, out(Symbol.LANCE))));
-		helper.succeedWhen(() -> helper.assertTrue(player.getMainHandItem().isEmpty(), "The closed ring should go off"));
+		helper.succeedWhen(() -> helper.assertTrue(player.getInventory().countItem(InkItems.PAGE) == 0, "The closed ring should go off"));
 	}
 
 	@GameTest(maxTicks = 100)

@@ -15,13 +15,16 @@ import org.joml.Matrix3x2fc;
 import org.jspecify.annotations.Nullable;
 
 /** All the ink on a page as one piece, because the game compares every piece with every other one. */
-record InkLines(Matrix3x2fc pose, List<Stroke> strokes, int left, int top, int size, ScreenRectangle bounds) implements GuiElementRenderState {
-	static final int INK = 0xFF2B2466;
+public record InkLines(Matrix3x2fc pose, List<Stroke> strokes, int left, int top, int size, int colour, ScreenRectangle bounds) implements GuiElementRenderState {
+	public static final int INK = 0xFF2B2466;
+	/** Solid, because lines overlap at their corners and would show there. */
+	static final int FAINT = 0xFFCDBB8E;
 	private static final float HALF_WIDTH = 0.006F;
 
-	static void draw(GuiGraphicsExtractor graphics, List<Stroke> strokes, int left, int top, int size) {
+	/** Dots go from 0 to {@link PageDrawing#SIZE}, across the whole square. */
+	public static void draw(GuiGraphicsExtractor graphics, List<Stroke> strokes, int left, int top, int size, int colour) {
 		if (!strokes.isEmpty()) {
-			graphics.guiRenderState.addGuiElement(new InkLines(new Matrix3x2f(graphics.pose()), List.copyOf(strokes), left, top, size, new ScreenRectangle(left, top, size, size)));
+			graphics.guiRenderState.addGuiElement(new InkLines(new Matrix3x2f(graphics.pose()), List.copyOf(strokes), left, top, size, colour, new ScreenRectangle(left, top, size, size)));
 		}
 	}
 
@@ -61,6 +64,6 @@ record InkLines(Matrix3x2fc pose, List<Stroke> strokes, int left, int top, int s
 	}
 
 	private void vertex(VertexConsumer out, float x, float y) {
-		out.addVertexWith2DPose(this.pose, x, y).setColor(INK);
+		out.addVertexWith2DPose(this.pose, x, y).setColor(this.colour);
 	}
 }

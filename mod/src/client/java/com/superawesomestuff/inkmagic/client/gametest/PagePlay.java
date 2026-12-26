@@ -19,6 +19,8 @@ import net.minecraft.world.item.ItemStack;
 final class PagePlay {
 	private static final Pixels.Colour INK = Pixels.exactly(0x2B2466);
 
+	private static final double RADIUS = 250;
+
 	private PagePlay() {
 	}
 
@@ -40,9 +42,9 @@ final class PagePlay {
 			double angle = (Math.TAU - 0.4) * i / 40;
 			ring.add(new Dot((float) Math.cos(angle), (float) Math.sin(angle)));
 		}
-		draw(context, new Stroke(ring), 0, 0, 1);
-		Symbol.EMBER.shape.forEach(stroke -> draw(context, stroke, 0, 0, 0.5 / 24));
-		Symbol.LANCE.shape.forEach(stroke -> draw(context, stroke, 0, -0.68, 0.3 / 24));
+		draw(context, new Stroke(ring), 640, 300, RADIUS);
+		Symbol.EMBER.shape.forEach(stroke -> draw(context, stroke, 640, 300, RADIUS * 0.5 / 24));
+		Symbol.LANCE.shape.forEach(stroke -> draw(context, stroke, 640, 300 - 0.68 * RADIUS, RADIUS * 0.3 / 24));
 		Pixels.shoot(context, "page-" + where).shows("the ink", 1500, INK);
 
 		context.clickScreenButton("gui.done");
@@ -54,7 +56,7 @@ final class PagePlay {
 		context.waitTicks(4);
 		Pixels.shoot(context, "cast-" + where);
 		context.waitTicks(20);
-		check(server, player -> player.getMainHandItem().isEmpty(), "Using the page should cast it and use it up");
+		check(server, player -> !player.getMainHandItem().is(InkItems.PAGE), "Using the page should cast it and use it up");
 	}
 
 	private static void check(TestServerContext server, Predicate<ServerPlayer> check, String message) {
@@ -63,11 +65,11 @@ final class PagePlay {
 		}
 	}
 
-	private static void draw(ClientGameTestContext context, Stroke stroke, double x, double y, double scale) {
-		double radius = 250;
+	/** With the mouse, around a place in window pixels. */
+	static void draw(ClientGameTestContext context, Stroke stroke, double x, double y, double scale) {
 		for (int i = 0; i < stroke.dots().size(); i++) {
 			Dot dot = stroke.dots().get(i);
-			context.getInput().setCursorPos(640 + radius * (x + dot.x() * scale), 300 + radius * (y + dot.y() * scale));
+			context.getInput().setCursorPos(x + dot.x() * scale, y + dot.y() * scale);
 			if (i == 0) {
 				context.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
 			}

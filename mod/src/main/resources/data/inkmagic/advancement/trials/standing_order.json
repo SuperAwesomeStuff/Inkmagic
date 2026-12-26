@@ -1,0 +1,25 @@
+{
+	"parent": "inkmagic:trials/first_ring",
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	},
+	"display": {
+		"icon": {
+			"id": "minecraft:redstone_torch"
+		},
+		"title": {
+			"translate": "inkmagic.trial.standing_order"
+		},
+		"description": {
+			"translate": "inkmagic.trial.standing_order.goal"
+		},
+		"frame": "goal"
+	},
+	"rewards": {
+		"loot": [
+			"inkmagic:trials/standing_order"
+		]
+	}
+}

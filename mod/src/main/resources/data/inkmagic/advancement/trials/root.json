@@ -1,0 +1,43 @@
+{
+	"criteria": {
+		"has_gall": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [
+					{
+						"items": "inkmagic:oak_gall"
+					}
+				]
+			}
+		},
+		"has_leaf": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [
+					{
+						"items": "inkmagic:loose_leaf"
+					}
+				]
+			}
+		}
+	},
+	"requirements": [
+		[
+			"has_gall",
+			"has_leaf"
+		]
+	],
+	"display": {
+		"icon": {
+			"id": "inkmagic:copybook"
+		},
+		"title": {
+			"translate": "inkmagic.trial.root"
+		},
+		"description": {
+			"translate": "inkmagic.trial.root.goal"
+		},
+		"background": "minecraft:gui/advancements/backgrounds/adventure",
+		"announce_to_chat": false
+	}
+}

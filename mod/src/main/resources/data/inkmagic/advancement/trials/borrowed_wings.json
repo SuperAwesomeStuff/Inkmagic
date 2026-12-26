@@ -1,0 +1,25 @@
+{
+	"parent": "inkmagic:trials/first_ring",
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	},
+	"display": {
+		"icon": {
+			"id": "minecraft:feather"
+		},
+		"title": {
+			"translate": "inkmagic.trial.borrowed_wings"
+		},
+		"description": {
+			"translate": "inkmagic.trial.borrowed_wings.goal"
+		},
+		"frame": "goal"
+	},
+	"rewards": {
+		"loot": [
+			"inkmagic:trials/borrowed_wings"
+		]
+	}
+}

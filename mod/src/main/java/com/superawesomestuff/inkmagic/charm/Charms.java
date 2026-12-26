@@ -2,6 +2,7 @@ package com.superawesomestuff.inkmagic.charm;
 
 import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.Inkmagic;
+import com.superawesomestuff.inkmagic.copybook.Copybook;
 import com.superawesomestuff.inkmagic.mixin.LastHurtAccessor;
 import com.superawesomestuff.inkmagic.page.PageDrawing;
 import com.superawesomestuff.inkmagic.page.Pages;
@@ -150,6 +151,7 @@ public final class Charms {
 				if (!inkwork.unreadable()) {
 					Spell spell = Spell.of(inkwork, inkwork.radius() * PageDrawing.BLOCKS);
 					Casting.cast(spell, origin.get());
+					Copybook.learnFrom(player, inkwork);
 					wear = Math.max(wear, SECONDS_A_TIME / spell.seconds());
 				}
 			}

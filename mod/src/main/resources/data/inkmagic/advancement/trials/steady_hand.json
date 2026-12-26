@@ -1,0 +1,25 @@
+{
+	"parent": "inkmagic:trials/first_ring",
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	},
+	"display": {
+		"icon": {
+			"id": "inkmagic:pen"
+		},
+		"title": {
+			"translate": "inkmagic.trial.steady_hand"
+		},
+		"description": {
+			"translate": "inkmagic.trial.steady_hand.goal"
+		},
+		"frame": "goal"
+	},
+	"rewards": {
+		"loot": [
+			"inkmagic:trials/steady_hand"
+		]
+	}
+}

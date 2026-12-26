@@ -1,9 +1,11 @@
 package com.superawesomestuff.inkmagic.client;
 
 import com.superawesomestuff.inkmagic.client.charm.CharmClient;
+import com.superawesomestuff.inkmagic.client.copybook.CopybookScreen;
 import com.superawesomestuff.inkmagic.client.page.PageScreen;
 import com.superawesomestuff.inkmagic.client.surface.BlockPen;
 import com.superawesomestuff.inkmagic.client.surface.InkworkRenderer;
+import com.superawesomestuff.inkmagic.copybook.CopybookItem;
 import com.superawesomestuff.inkmagic.page.PageItem;
 import com.superawesomestuff.inkmagic.spell.Push;
 import com.superawesomestuff.inkmagic.surface.InkworkEntity;
@@ -19,6 +21,7 @@ public class InkmagicClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		PageItem.openScreen = page -> Minecraft.getInstance().gui.setScreen(new PageScreen(page, Minecraft.getInstance().player));
+		CopybookItem.openScreen = () -> Minecraft.getInstance().gui.setScreen(new CopybookScreen(Minecraft.getInstance().player));
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Surfaces.INKWORK, InkworkRenderer::new);
 		ClientPlayNetworking.registerGlobalReceiver(ShowInkwork.TYPE, (packet, context) -> {
 			if (context.player().level().getEntity(packet.entity()) instanceof InkworkEntity inkwork) {

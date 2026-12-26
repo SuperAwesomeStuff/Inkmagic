@@ -1,5 +1,6 @@
 package com.superawesomestuff.inkmagic.spell;
 
+import com.superawesomestuff.inkmagic.copybook.Trials;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -105,7 +106,11 @@ public final class Casting {
 				if (hurt) {
 					living.damageCooldownTime = 0;
 				}
+				boolean alive = living.isAlive();
 				hurt |= living.hurtServer(origin.level(), substance.harm(origin.level().damageSources(), origin.caster()), substance.harm * spell.power() * (1 - 0.25F * hush));
+				if (alive && !living.isAlive()) {
+					Trials.struck(origin.caster(), living);
+				}
 			}
 		}
 		// Harm makes the server send a player the speed it believes they have, which would undo the push below.
@@ -130,6 +135,7 @@ public final class Casting {
 			ServerPlayNetworking.send(player, push);
 			if (motion.y > 0) {
 				player.connection.resetFlyingTicks(); // Or the server would kick them for flying.
+				Trials.lifted(player);
 			}
 		} else {
 			entity.setDeltaMovement(push.on(entity.getDeltaMovement()));

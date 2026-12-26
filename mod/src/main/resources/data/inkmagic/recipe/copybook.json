@@ -1,0 +1,11 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		"minecraft:book",
+		"inkmagic:oak_gall"
+	],
+	"result": {
+		"id": "inkmagic:copybook",
+		"count": 1
+	}
+}

@@ -7,3 +7,4 @@ What the mod does now, one page per system. Anything not listed is vanilla. What
 - [Pages](pages.md): drawing on paper, casting from it, and ink.
 - [Drawing on blocks](surfaces.md): spells on walls and floors, redstone, and what washes them off.
 - [Charms](charms.md): pages fixed to boots, tools, weapons and shields.
+- [Copybook](copybook.md): finding symbols, practising, and the trials.
