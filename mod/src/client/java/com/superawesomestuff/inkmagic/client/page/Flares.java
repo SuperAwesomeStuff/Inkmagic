@@ -23,7 +23,7 @@ public final class Flares {
 	private static final float GROWS = 0.6F;
 	/** Next to a line on a block. */
 	private static final float WIDTH = 0.15F;
-	/** In blocks. Any further and the flare of a tool would sink into the wall it digs. */
+	/** In blocks. Not far, or the flare of a tool would sink into the wall it digs. */
 	private static final float DRIFTS = 0.15F;
 	private static final List<Lit> LIT = new ArrayList<>();
 	private static long tick;
