@@ -23,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 final class SurfacePlay {
 	private static final Pixels.Colour INK = (r, g, b) -> r < 0x40 && g < 0x40 && b > r * 1.5 && b > 0x30;
 	/** Lines while a glow heart works, at any point of their breathing. Sparks are a purer white. */
-	private static final Pixels.Colour LIT = (r, g, b) -> r > 248 && g > 235 && r - b >= 15 && r - b <= 70;
+	private static final Pixels.Colour LIT = (r, g, b) -> r > 248 && g > 230 && r - b >= 35 && r - b <= 85;
 
 	private SurfacePlay() {
 	}

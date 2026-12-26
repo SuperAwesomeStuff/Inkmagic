@@ -12,8 +12,10 @@ import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -25,6 +27,7 @@ import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
@@ -215,6 +218,27 @@ public class SpellTests {
 				pig.discard();
 			}
 		}
+		helper.succeed();
+	}
+
+	/** Two hearts in one ring: loam builds, and the other works on what it built. */
+	@GameTest
+	public void heartsWorkOnEachOthersLattice(GameTestHelper helper) {
+		BlockPos ahead = new BlockPos(3, 2, 4);
+		Map<Symbol, Block> made = Map.of(Symbol.EMBER, Blocks.TERRACOTTA, Symbol.TIDE, Blocks.MUD, Symbol.GALE, Blocks.PACKED_MUD);
+		made.forEach((heart, block) -> {
+			Spell one = read(spell(Symbol.LOAM, out(Symbol.LANCE), out(Symbol.LATTICE), out(Symbol.LANCE), out(Symbol.LATTICE)), PAGE);
+			Spell both = new Spell(Stream.of(Symbol.LOAM, heart).sorted().toList(), one.marks(), one.power(), one.steadiness(), one.seconds(), one.leanX(), one.leanY());
+			Casting.cast(both, origin(helper, (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL)));
+			helper.assertBlockPresent(block, ahead);
+			for (BlockPos pos : BlockPos.betweenClosed(1, 1, 1, 7, 6, 7)) {
+				helper.setBlock(pos, Blocks.AIR);
+			}
+		});
+		helper.setBlock(ahead, Blocks.SAND);
+		helper.setBlock(ahead.below(), Blocks.STONE);
+		cast(helper, spell(Symbol.VOLT, out(Symbol.LANCE), out(Symbol.LANCE)));
+		helper.assertBlockPresent(Blocks.GLASS, ahead);
 		helper.succeed();
 	}
 

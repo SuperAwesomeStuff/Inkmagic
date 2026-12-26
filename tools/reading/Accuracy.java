@@ -30,6 +30,7 @@ class Accuracy {
 				.forEach(e -> System.out.println("    " + e));
 		}
 		drawings();
+		twoRings();
 		Random random = new Random(11);
 		int read = 0, scribbles = 4000;
 		for (int i = 0; i < scribbles; i++) {
@@ -59,12 +60,7 @@ class Accuracy {
 		double sweep = closed ? Math.TAU * 1.02 : Math.TAU - 0.35 - 0.4 * random.nextDouble(), oval = 1 + 0.04 * wobble * random.nextGaussian();
 		List<Stroke> strokes = new ArrayList<>();
 		List<Dot> ring = new ArrayList<>();
-		double drift = 0;
-		for (int i = 0; i <= 60; i++) {
-			drift = drift * 0.9 + 0.006 * wobble * random.nextGaussian();
-			double angle = start + sweep * i / 60;
-			ring.add(new Dot((float) (200 + radius * oval * (1 + drift) * Math.cos(angle)), (float) (200 + radius * (1 + drift) * Math.sin(angle))));
-		}
+		circle(ring, 200, 200, radius, oval, start, sweep, wobble, random);
 		// In one to six pieces, with a little overlap.
 		int pieces = 1 + random.nextInt(6);
 		for (int i = 0; i < pieces; i++) {
@@ -94,7 +90,7 @@ class Accuracy {
 		if (!InkworkReader.read(again).equals(read)) {
 			return "changed by the order of strokes";
 		}
-		if (read.getFirst().ring().closed() != closed) {
+		if (read.getFirst().closed() != closed) {
 			return closed ? "closed ring read as open" : "open ring read as closed";
 		}
 		if (read.getFirst().hearts().size() != 1 || read.getFirst().hearts().getFirst().symbol() != heart) {
@@ -110,6 +106,46 @@ class Accuracy {
 		expected.forEach(extra::remove);
 		got.forEach(missing::remove);
 		return extra.isEmpty() ? "some marks are blots" : "misread " + missing + " as " + extra;
+	}
+
+	static void circle(List<Dot> ring, double x, double y, double radius, double oval, double start, double sweep, double wobble, Random random) {
+		double drift = 0;
+		for (int i = 0; i <= 60; i++) {
+			drift = drift * 0.9 + 0.006 * wobble * random.nextGaussian();
+			double angle = start + sweep * i / 60;
+			ring.add(new Dot((float) (x + radius * oval * (1 + drift) * Math.cos(angle)), (float) (y + radius * (1 + drift) * Math.sin(angle))));
+		}
+	}
+
+	/** Two rings joined by a line, or one inside the other, each with its own symbols. */
+	static void twoRings() {
+		for (boolean nested : new boolean[] {false, true}) {
+			for (double wobble : new double[] {0.5, 1.0}) {
+				Map<String, Integer> outcomes = new ConcurrentHashMap<>();
+				IntStream.range(0, 1000).parallel().forEach(i -> {
+					Random random = new Random(i * 17L + 5);
+					double small = nested ? 40 + 15 * random.nextDouble() : 40 + 60 * random.nextDouble(), x = nested ? 200 : 300 + small + 30 + 40 * random.nextDouble();
+					List<Stroke> strokes = new ArrayList<>();
+					for (double[] ring : new double[][] {{200, 100}, {x, small}}) {
+						List<Dot> dots = new ArrayList<>();
+						circle(dots, ring[0], 200, ring[1], 1 + 0.04 * wobble * random.nextGaussian(), random.nextDouble() * 6, Math.TAU * 1.02, wobble, random);
+						strokes.add(new Stroke(dots));
+					}
+					place(strokes, Symbol.EMBER, x, 200, random.nextDouble() * 6, 0.55 * small, wobble, random);
+					place(strokes, Symbol.LANCE, 200, 200 - 76, 0, 27, wobble, random);
+					place(strokes, Symbol.LOFT, 200, 200 + 76, Math.PI, 27, wobble, random);
+					if (!nested) {
+						place(strokes, Symbol.GALE, 200, 200, random.nextDouble() * 6, 55, wobble, random);
+						strokes.add(new Stroke(List.of(new Dot((float) (298 + 5 * wobble * random.nextGaussian()), 200), new Dot((float) (x - small + 5 * wobble * random.nextGaussian()), 204))));
+					}
+					Collections.shuffle(strokes, random);
+					var read = InkworkReader.read(strokes);
+					outcomes.merge(read.size() != 1 || read.getFirst().rings().size() != 2 ? "not one spell with two rings"
+						: read.getFirst().hearts().size() != (nested ? 1 : 2) || read.getFirst().marks().size() != 2 || !read.getFirst().blots().isEmpty() ? "a symbol wrong" : "all right", 1, Integer::sum);
+				});
+				System.out.printf("%s rings, wobble %.1f: %s%n", nested ? "nested" : "joined", wobble, new TreeMap<>(outcomes));
+			}
+		}
 	}
 
 	static void place(List<Stroke> strokes, Symbol symbol, double x, double y, double turn, double size, double wobble, Random random) {
@@ -196,7 +232,7 @@ class Accuracy {
 					List<Stroke> strokes = draw(symbol, random.nextDouble() * Math.TAU, wobble, random);
 					for (int drawn = 1; drawn <= strokes.size(); drawn++) {
 						count++;
-						rings += InkworkReader.read(strokes.subList(0, drawn)).stream().anyMatch(inkwork -> inkwork.ring().closed()) ? 1 : 0;
+						rings += InkworkReader.read(strokes.subList(0, drawn)).stream().anyMatch(Inkwork::closed) ? 1 : 0;
 					}
 				}
 			}

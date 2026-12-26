@@ -27,8 +27,8 @@ public final class InkworkReader {
 	public static final int MOST_STROKES_READ = 64, MOST_DOTS_READ = 6000;
 	/** Rings that don't touch are spells of their own. More than this many, and the smallest ones aren't read. */
 	private static final int MOST_RINGS = 4;
-	/** A ring with no symbol in it has to be this round. Loam starts with a square, which is at 0. */
-	private static final float EMPTY_ROUNDNESS = 0.35F;
+	/** A smaller ring than this inside another, in radii of the outer one, is part of a symbol. */
+	private static final float LEAST_INNER = 0.25F;
 	/** Dots further out than this, or that aren't numbers, come from a broken or hostile client. */
 	private static final float FURTHEST = 100_000;
 
@@ -46,6 +46,10 @@ public final class InkworkReader {
 	private record Group(List<Stroke> strokes, Division division) {
 	}
 
+	/** A spell and the strokes it's made of. */
+	private record Part(Inkwork inkwork, List<Stroke> strokes) {
+	}
+
 	private InkworkReader() {
 	}
 
@@ -58,29 +62,63 @@ public final class InkworkReader {
 		List<Stroke> strokes = drawing.stream().map(Stroke::oneWay).sorted(Stroke.ORDER).toList();
 		List<Inkwork> inkworks = new ArrayList<>();
 		while (inkworks.size() < MOST_RINGS) {
-			Optional<RingFinder.Found> biggest = RingFinder.biggest(strokes);
+			Optional<Part> biggest = biggest(strokes, 1);
 			if (biggest.isEmpty()) {
 				break;
 			}
-			RingFinder.Found found = biggest.get();
-			List<Stroke> inside = strokes.stream()
-				.filter(stroke -> !found.strokes().contains(stroke))
-				.filter(stroke -> found.ring().centre().distanceTo(middle(List.of(stroke))) < found.ring().radius())
+			if (!biggest.get().inkwork.isRoughAndEmpty()) {
+				inkworks.add(biggest.get().inkwork);
+			}
+			strokes = without(strokes, biggest.get().strokes);
+		}
+		return joined(inkworks, strokes);
+	}
+
+	/** The biggest ring in some strokes, with what is inside it. */
+	private static Optional<Part> biggest(List<Stroke> strokes, int depth) {
+		return RingFinder.biggest(strokes).map(found -> {
+			Ring ring = found.ring();
+			List<Stroke> used = new ArrayList<>(found.strokes());
+			List<Stroke> inside = without(strokes, used).stream()
+				.filter(stroke -> ring.centre().distanceTo(middle(List.of(stroke))) < ring.radius())
 				.toList();
+			used.addAll(inside);
+			// A ring in the ring, unless it's only a round part of a symbol.
+			Optional<Part> inner = depth >= MOST_RINGS ? Optional.empty() : biggest(inside, depth + 1)
+				.filter(part -> part.inkwork.ring().radius() >= LEAST_INNER * ring.radius() && !(part.inkwork.hearts().isEmpty() && part.inkwork.marks().isEmpty()));
+			if (inner.isPresent()) {
+				inside = without(inside, inner.get().strokes);
+			}
 			List<Inkwork.Sign> hearts = new ArrayList<>(), marks = new ArrayList<>();
 			List<Dot> blots = new ArrayList<>();
-			for (Group group : divide(inside, found.ring())) {
+			for (Group group : divide(inside, ring)) {
 				for (Inkwork.Sign sign : group.division.signs) {
 					(sign.symbol().kind == Symbol.Kind.HEART ? hearts : marks).add(sign);
 				}
 				blots.addAll(group.division.blots);
 			}
-			if (!hearts.isEmpty() || !marks.isEmpty() || found.ring().roundness() >= EMPTY_ROUNDNESS) {
-				inkworks.add(new Inkwork(found.ring(), List.copyOf(hearts), List.copyOf(marks), List.copyOf(blots)));
+			Inkwork inkwork = new Inkwork(ring, List.of(), ring.radius(), List.copyOf(hearts), List.copyOf(marks), List.copyOf(blots));
+			return new Part(inner.map(part -> inkwork.with(part.inkwork, ring.radius())).orElse(inkwork), used);
+		});
+	}
+
+	/** Rings with a line between them are one spell, as strong as one ring with the area of both. */
+	private static List<Inkwork> joined(List<Inkwork> inkworks, List<Stroke> lines) {
+		List<Inkwork> left = new ArrayList<>(inkworks);
+		for (Stroke line : lines) {
+			Dot start = line.dots().getFirst(), end = line.dots().getLast();
+			Optional<Inkwork> a = left.stream().filter(inkwork -> inkwork.touches(start)).findFirst(), b = left.stream().filter(inkwork -> inkwork.touches(end)).findFirst();
+			if (a.isPresent() && b.isPresent() && a.get() != b.get()) {
+				Inkwork bigger = a.get().ring().radius() >= b.get().ring().radius() ? a.get() : b.get(), smaller = bigger == a.get() ? b.get() : a.get();
+				left.set(left.indexOf(bigger), bigger.with(smaller, (float) Math.hypot(bigger.radius(), smaller.radius())));
+				left.remove(smaller);
 			}
-			strokes = strokes.stream().filter(stroke -> !found.strokes().contains(stroke) && !inside.contains(stroke)).toList();
 		}
-		return List.copyOf(inkworks);
+		return List.copyOf(left);
+	}
+
+	private static List<Stroke> without(List<Stroke> strokes, List<Stroke> taken) {
+		return strokes.stream().filter(stroke -> !taken.contains(stroke)).toList();
 	}
 
 	/**

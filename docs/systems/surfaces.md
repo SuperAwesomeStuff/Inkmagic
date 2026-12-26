@@ -23,7 +23,7 @@ Ink needs a whole side of a block with nothing solid against it. The line is sen
 
 ## One drawing or two
 
-Lines within 0.75 blocks of the box around a drawing belong to it. A line that comes near two drawings joins them into one, and so does a ring that grows around another drawing. Each ring in a drawing is a spell of its own, up to four. A drawing holds as many lines as a [page](reading.md#limits) and reaches 7 blocks from where it was started. There can be 24 on one surface within 8 blocks.
+Lines within 0.75 blocks of the box around a drawing belong to it. A line that comes near two drawings joins them into one, and so does a ring that grows around another drawing. Each ring in a drawing is a spell of its own, up to four, unless they're [joined or nested](reading.md#what-it-reads). A spell of joined rings comes out of the biggest one. A drawing holds as many lines as a [page](reading.md#limits) and reaches 7 blocks from where it was started. There can be 24 on one surface within 8 blocks.
 
 ## What takes ink away
 

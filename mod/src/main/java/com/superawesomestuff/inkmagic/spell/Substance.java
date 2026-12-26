@@ -24,6 +24,7 @@ import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.FarmlandBlock;
@@ -54,6 +55,12 @@ enum Substance {
 			}
 		}
 
+		/** Dries and bakes. */
+		@Override
+		Block work(Block block) {
+			return block == Blocks.PACKED_MUD || block == Blocks.CLAY ? Blocks.TERRACOTTA : block == Blocks.MUD ? Blocks.PACKED_MUD : block == Blocks.WET_SPONGE ? Blocks.SPONGE : block;
+		}
+
 		@Override
 		DamageSource harm(DamageSources sources, Entity by) {
 			return sources.source(DamageTypes.IN_FIRE, by);
@@ -63,6 +70,11 @@ enum Substance {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
 			entity.clearFire();
+		}
+
+		@Override
+		Block work(Block block) {
+			return block == Blocks.PACKED_MUD ? Blocks.MUD : block;
 		}
 
 		@Override
@@ -137,6 +149,12 @@ enum Substance {
 		}
 	},
 	VOLT(Symbol.VOLT, 0xC79BFF, ParticleTypes.ELECTRIC_SPARK, SoundEvents.TRIDENT_THUNDER.value(), 0.3F, 2) {
+		/** Melts, as lightning does on a beach. */
+		@Override
+		Block work(Block block) {
+			return block == Blocks.SAND || block == Blocks.RED_SAND ? Blocks.GLASS : block;
+		}
+
 		@Override
 		DamageSource harm(DamageSources sources, Entity by) {
 			return sources.source(DamageTypes.LIGHTNING_BOLT, by);
@@ -175,6 +193,11 @@ enum Substance {
 	}
 
 	void touch(ServerLevel level, BlockPos pos, BlockState state, BlockChanges changes, boolean soft) {
+	}
+
+	/** What it makes of a block, wherever that came from: the world, or a lattice of another heart in the same spell. */
+	Block work(Block block) {
+		return block;
 	}
 
 	/** Always names who cast it, because PvP and team rules go by that. */

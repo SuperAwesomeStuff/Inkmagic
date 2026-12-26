@@ -130,6 +130,7 @@ public final class Casting {
 		ServerLevel level = origin.level();
 		BlockChanges changes = new BlockChanges(level, origin.caster(), MOST_CHANGED);
 		float lattice = spell.amount(Symbol.LATTICE), knot = spell.amount(Symbol.KNOT);
+		Block solid = solid(spell);
 		int looked = 0;
 		for (BlockPos pos : inside(reach)) {
 			if (looked++ >= MOST_LOOKED_AT) {
@@ -142,12 +143,12 @@ public final class Casting {
 				continue;
 			}
 			if (lattice > 0) {
-				substances.stream().map(Casting::solid).filter(block -> block != Blocks.AIR).findFirst()
-					.filter(block -> level.isUnobstructed(null, block.defaultBlockState().getCollisionShape(level, pos).move(pos)))
-					.ifPresent(block -> changes.fill(pos, block.defaultBlockState()));
+				if (solid != Blocks.AIR && level.isUnobstructed(null, solid.defaultBlockState().getCollisionShape(level, pos).move(pos))) {
+					changes.fill(pos, solid.defaultBlockState());
+				}
 				continue;
 			}
-			if (lattice < 0 && !soft && substances.stream().anyMatch(substance -> state.is(solid(substance)))) {
+			if (lattice < 0 && !soft && solid != Blocks.AIR && state.is(solid)) {
 				changes.breakUp(pos, 1);
 				continue;
 			}
@@ -156,7 +157,12 @@ public final class Casting {
 				continue;
 			}
 			for (Substance substance : substances) {
-				substance.touch(level, pos, state, changes, soft);
+				Block worked = substance.work(state.getBlock());
+				if (worked == state.getBlock()) {
+					substance.touch(level, pos, state, changes, soft);
+				} else {
+					changes.turn(pos, worked.defaultBlockState());
+				}
 			}
 		}
 	}
@@ -172,6 +178,17 @@ public final class Casting {
 		}
 		inside.sort(Comparator.comparingDouble(pos -> pos.distToCenterSqr(reach.from())));
 		return inside;
+	}
+
+	/** What a lattice is built from: the solid of the first heart that has one, worked on by all the others. */
+	private static Block solid(Spell spell) {
+		List<Substance> substances = spell.hearts().stream().map(Substance::of).toList();
+		Substance builder = substances.stream().filter(substance -> solid(substance) != Blocks.AIR).findFirst().orElse(null);
+		Block block = builder == null ? Blocks.AIR : solid(builder);
+		for (Substance substance : substances) {
+			block = substance == builder ? block : substance.work(block);
+		}
+		return block;
 	}
 
 	/** What a lattice of this substance is built from. Air means that it can't hold a shape. */

@@ -55,7 +55,7 @@ public class InkworkRenderer extends EntityRenderer<InkworkEntity, InkworkRender
 			int strength = Math.round(255 * (1 - 0.7F * state.faded));
 			// Breathes slowly, so that a working spell can't be mistaken for bright ink.
 			float breath = 0.5F + 0.5F * (float) Math.sin(state.ageInTicks * 0.15F);
-			int colour = strength << 24 | (state.glow == 0 ? darkened(INK, state.lightCoords) : ARGB.srgbLerp(0.4F + 0.4F * breath, state.glow, 0xFFFFFF) & 0xFFFFFF);
+			int colour = strength << 24 | (state.glow == 0 ? darkened(INK, state.lightCoords) : ARGB.linearLerp(0.2F + 0.3F * breath, state.glow, 0xFFFFFF) & 0xFFFFFF);
 			out.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) -> ink(state.surface, state.strokes, at, colour, pose, vertices));
 			if (state.glow != 0) {
 				int edge = state.glow, halo = Math.round(strength * (0.4F + 0.3F * breath)) << 24 | edge;

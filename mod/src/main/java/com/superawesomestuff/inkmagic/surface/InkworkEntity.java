@@ -55,7 +55,7 @@ public class InkworkEntity extends Entity {
 	private static final EntityDataAccessor<Byte> FADED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Boolean> WAXED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BOOLEAN);
 
-	private record Working(Ring ring, Spell spell) {
+	private record Working(Inkwork inkwork, Spell spell) {
 	}
 
 	private Surface surface = new Surface(BlockPos.ZERO, Direction.UP);
@@ -262,22 +262,22 @@ public class InkworkEntity extends Entity {
 	void understand(List<Stroke> read, List<Inkwork> inkworks) {
 		if (read == this.strokes) {
 			ServerPlayer player = this.level() instanceof ServerLevel level && this.scribe != null ? level.getServer().getPlayerList().getPlayer(this.scribe) : null;
-			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.ring().closed() && inkwork.unreadable())) {
+			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && inkwork.unreadable())) {
 				player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
 			}
-			this.spells = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).map(inkwork -> new Working(inkwork.ring(), Spell.of(inkwork, inkwork.ring().radius()))).toList();
+			this.spells = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).map(inkwork -> new Working(inkwork, Spell.of(inkwork, inkwork.radius()))).toList();
 		}
 	}
 
 	private void work(ServerLevel level) {
-		List<Working> closed = this.spells.stream().filter(spell -> this.isClosed(level, spell.ring)).toList();
+		List<Working> closed = this.spells.stream().filter(spell -> spell.inkwork.rings().stream().allMatch(ring -> this.isClosed(level, ring))).toList();
 		this.entityData.set(GLOW, closed.stream().mapToInt(spell -> spell.spell.colour()).filter(colour -> colour != 0).findFirst().orElse(0));
 		if (closed.isEmpty() || level.getGameTime() < this.nextCast) {
 			return;
 		}
 		this.nextCast = level.getGameTime() + TICKS_BETWEEN_CASTS;
 		for (Working spell : closed) {
-			Casting.cast(spell.spell, this.origin(level, spell.ring), this.casts % CASTS_BETWEEN_SOUNDS == 0);
+			Casting.cast(spell.spell, this.origin(level, spell.inkwork.ring()), this.casts % CASTS_BETWEEN_SOUNDS == 0);
 		}
 		this.casts++;
 		this.setWorn(this.worn + (float) closed.stream().mapToDouble(spell -> TICKS_BETWEEN_CASTS / (20 * spell.spell.seconds())).max().orElseThrow());
@@ -288,7 +288,7 @@ public class InkworkEntity extends Entity {
 		for (Working spell : closed) {
 			if (spell.spell.hearts().isEmpty()) {
 				// An empty ring lets go at once and takes its ink with it.
-				this.keepOnly(dot -> dot.distanceTo(spell.ring.centre()) > spell.ring.radius() * 1.2F);
+				this.keepOnly(dot -> spell.inkwork.rings().stream().allMatch(ring -> dot.distanceTo(ring.centre()) > ring.radius() * 1.2F));
 			}
 		}
 	}
