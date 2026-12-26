@@ -43,6 +43,10 @@ Several of the same mark add up, to at most six.
 - **Lean.** Marks heavier on one side turn the spell that way.
 - **An empty ring** pops: a harmless push.
 
+## Pushes
+
+Pushes add up, to at most 3 blocks a tick, unless something was already faster. A push up first stops a fall. Only a player's own game knows their speed, so the server sends it the push to add. A push up also restarts the server's count of how long a player has been flying, or it would kick them.
+
 ## What a spell may change
 
 Every block change goes through `BlockChanges`. It needs a caster, and refuses blocks that the caster couldn't change by hand, unbreakable blocks and blocks with contents. It asks through the event that claim mods listen for before a block breaks. It doesn't report blocks as broken afterwards, because other mods would answer with what the player's tool does. One casting looks at up to 4,000 blocks and tries to change up to 48, nearest first.

@@ -4,9 +4,11 @@ import com.superawesomestuff.inkmagic.reading.Symbol;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -25,7 +27,6 @@ import net.minecraft.world.phys.Vec3;
 public final class Casting {
 	/** How many blocks one casting may look at and change. */
 	private static final int MOST_LOOKED_AT = 4000, MOST_CHANGED = 48;
-	private static final double FASTEST = 3;
 	/** A beam shows from this far out, or its start would cover the caster's whole screen. */
 	private static final double CLEAR_VIEW = 2;
 	private static final double MOST_WAVER = Math.toRadians(35);
@@ -95,7 +96,7 @@ public final class Casting {
 
 	private static void touch(Spell spell, List<Substance> substances, Origin origin, Reach reach, Vec3 aim, Entity entity, Vec3 middle, boolean soft) {
 		float hush = spell.amount(Symbol.HUSH), force = 0;
-		boolean hurt = false;
+		boolean hurt = false, sync = entity.syncVelocity;
 		for (Substance substance : substances) {
 			substance.touch(entity, spell.power(), soft);
 			force += substance.force;
@@ -107,6 +108,8 @@ public final class Casting {
 				hurt |= living.hurtServer(origin.level(), substance.harm(origin.level().damageSources(), origin.caster()), substance.harm * spell.power() * (1 - 0.25F * hush));
 			}
 		}
+		// Harm makes the server send a player the speed it believes they have, which would undo the push below.
+		entity.syncVelocity = sync;
 		Vec3 fromLine = middle.subtract(reach.nearestOnLine(middle));
 		Vec3 outward = fromLine.lengthSqr() < 1e-4 ? Vec3.ZERO : fromLine.normalize();
 		// Every heart can move things a little when a mark asks it to. Only some do it by themselves.
@@ -122,8 +125,16 @@ public final class Casting {
 		if (motion.lengthSqr() < 1e-4 || !entity.isPushable() && entity instanceof LivingEntity) {
 			return;
 		}
-		entity.push(motion.length() > FASTEST ? motion.normalize().scale(FASTEST) : motion);
-		entity.syncVelocity = true;
+		Push push = new Push(motion);
+		if (entity instanceof ServerPlayer player) {
+			ServerPlayNetworking.send(player, push);
+			if (motion.y > 0) {
+				player.connection.resetFlyingTicks(); // Or the server would kick them for flying.
+			}
+		} else {
+			entity.setDeltaMovement(push.on(entity.getDeltaMovement()));
+			entity.syncVelocity = true;
+		}
 	}
 
 	private static void changeBlocks(Spell spell, List<Substance> substances, Origin origin, Reach reach, boolean soft) {

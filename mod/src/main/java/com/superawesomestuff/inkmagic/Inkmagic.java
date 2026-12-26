@@ -1,8 +1,11 @@
 package com.superawesomestuff.inkmagic;
 
+import com.superawesomestuff.inkmagic.charm.Charms;
 import com.superawesomestuff.inkmagic.page.Pages;
+import com.superawesomestuff.inkmagic.spell.Push;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,8 +17,10 @@ public class Inkmagic implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		InkItems.register();
+		PayloadTypeRegistry.clientboundPlay().register(Push.TYPE, Push.CODEC);
 		Pages.register();
 		Surfaces.register();
+		Charms.register();
 		LOGGER.info("Inkmagic loaded");
 	}
 

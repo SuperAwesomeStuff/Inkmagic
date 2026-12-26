@@ -2,7 +2,7 @@
 
 A magic mod for Minecraft Java Edition, inspired by the manga and anime Witch Hat Atelier.
 
-**Status:** designed, and being built. You can draw spells on pages and on blocks. Charms and the in-game book aren't built yet.
+**Status:** designed, and being built. You can draw spells on pages and on blocks, and fix pages to boots, tools, weapons and shields. The in-game book and forbidden magic aren't built yet.
 
 ## Documentation
 

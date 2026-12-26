@@ -13,5 +13,5 @@ Until something is built, its rules are in the [design map](docs/design-map.md).
 - **Reversed:** a mark that points at the heart, with the opposite meaning.
 - **Blot:** ink inside a ring that isn't clearly any symbol.
 - **Neatness:** how round the ring is and how clear the symbols are, from 0 to 1.
-- **Charm:** an item with an inkwork fixed to it.
+- **Charm:** an item with a drawn page [fixed to it](docs/systems/charms.md).
 - **Copybook:** the in-game book of symbols a player has found.
