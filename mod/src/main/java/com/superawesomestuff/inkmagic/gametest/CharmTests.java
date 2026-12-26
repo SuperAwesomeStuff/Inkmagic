@@ -64,10 +64,14 @@ public class CharmTests {
 		helper.runAfterDelay(20, () -> {
 			helper.assertTrue(player.getItemBySlot(EquipmentSlot.FEET).get(InkItems.CHARM).worn() == 0, "Boots on the ground should do nothing");
 			player.setOnGround(false);
+			player.setDeltaMovement(Vec3.ZERO);
+			player.fallDistance = 9;
 			Charms.jump(player);
+			player.snapTo(player.position().subtract(0, 3, 0)); // They fall on before the tick ends. Gale forgives the fall only if it still reaches them.
 			helper.succeedWhen(() -> {
 				Charm charm = player.getItemBySlot(EquipmentSlot.FEET).get(InkItems.CHARM);
 				helper.assertTrue(charm.worn() > 0 && charm.worn() < 0.1F, "One jump should wear the ink a little, not " + charm.worn());
+				helper.assertTrue(player.fallDistance == 0, "The spell should reach the player where they are now");
 				player.discard();
 			});
 		});

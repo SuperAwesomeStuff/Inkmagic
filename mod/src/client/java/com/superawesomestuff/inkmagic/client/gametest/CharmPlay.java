@@ -7,16 +7,19 @@ import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
-import com.superawesomestuff.inkmagic.spell.Push;
+import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Origin;
+import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 /** A player jumps in mid-air with a gale on their boots. */
@@ -69,9 +72,9 @@ final class CharmPlay {
 		context.waitTicks(5);
 		context.waitFor(minecraft -> minecraft.player.onGround() && minecraft.player.isAlive());
 		context.waitTicks(20);
-		double one = pushedUp(context, server, 1), two = pushedUp(context, server, 2);
-		if (one < 0.3 || two < one * 2) {
-			throw new AssertionError("Two pushes in one tick should add up: " + one + " and " + two + " blocks high (" + where + ")");
+		double one = shockedUp(context, server, 1), two = shockedUp(context, server, 2);
+		if (one < 0.5 || two < one * 2) {
+			throw new AssertionError("Spells that hurt should still lift, and add up in one tick: " + one + " and " + two + " blocks high (" + where + ")");
 		}
 	}
 
@@ -89,12 +92,22 @@ final class CharmPlay {
 		return highest - ground;
 	}
 
-	private static double pushedUp(ClientGameTestContext context, TestServerContext server, int times) {
+	/** Casts a volt with lofts under the player's feet. */
+	private static double shockedUp(ClientGameTestContext context, TestServerContext server, int times) {
 		double ground = height(context), highest = ground;
 		server.runOnServer(s -> {
+			ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
+			GameType before = player.gameMode();
+			player.setGameMode(GameType.SURVIVAL);
+			player.setHealth(player.getMaxHealth());
+			Spell spell = new Spell(List.of(Symbol.VOLT), Map.of(Symbol.LOFT, 2F), 1, 1, 60, 0, 0);
 			for (int i = 0; i < times; i++) {
-				ServerPlayNetworking.send(s.getPlayerList().getPlayers().getFirst(), new Push(new Vec3(0, 0.4, 0)));
+				Casting.cast(spell, new Origin(player.level(), player, player.position(), new Vec3(0, 1, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), false));
 			}
+			if (player.getHealth() >= player.getMaxHealth()) {
+				throw new AssertionError("The volt should hurt, or this proves nothing");
+			}
+			player.setGameMode(before);
 		});
 		for (int i = 0; i < 40; i++) {
 			context.waitTick();

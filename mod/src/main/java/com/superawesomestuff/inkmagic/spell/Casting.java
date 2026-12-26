@@ -96,7 +96,7 @@ public final class Casting {
 
 	private static void touch(Spell spell, List<Substance> substances, Origin origin, Reach reach, Vec3 aim, Entity entity, Vec3 middle, boolean soft) {
 		float hush = spell.amount(Symbol.HUSH), force = 0;
-		boolean hurt = false;
+		boolean hurt = false, sync = entity.syncVelocity;
 		for (Substance substance : substances) {
 			substance.touch(entity, spell.power(), soft);
 			force += substance.force;
@@ -108,6 +108,8 @@ public final class Casting {
 				hurt |= living.hurtServer(origin.level(), substance.harm(origin.level().damageSources(), origin.caster()), substance.harm * spell.power() * (1 - 0.25F * hush));
 			}
 		}
+		// Harm makes the server send a player the speed it believes they have, which would undo the push below.
+		entity.syncVelocity = sync;
 		Vec3 fromLine = middle.subtract(reach.nearestOnLine(middle));
 		Vec3 outward = fromLine.lengthSqr() < 1e-4 ? Vec3.ZERO : fromLine.normalize();
 		// Every heart can move things a little when a mark asks it to. Only some do it by themselves.

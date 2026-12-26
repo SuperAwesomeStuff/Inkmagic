@@ -14,6 +14,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -23,6 +24,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -55,7 +57,7 @@ public final class Charms {
 		PlayerBlockBreakEvents.AFTER.addPhaseOrdering(FIRST, Event.DEFAULT_PHASE);
 		PlayerBlockBreakEvents.AFTER.register(FIRST, (level, breaker, pos, state, contents) -> {
 			if (breaker instanceof ServerPlayer player) {
-				setOff(player, player.getMainHandItem(), Job.BREAK, struck(player, Vec3.atCenterOf(pos)), null);
+				setOff(player, player.getMainHandItem(), Job.BREAK, () -> struck(player, Vec3.atCenterOf(pos)), null);
 			}
 		});
 		ServerLivingEntityEvents.AFTER_DAMAGE.register((hurt, source, dealt, taken, blocked) -> {
@@ -64,7 +66,7 @@ public final class Charms {
 			}
 			if (blocked && hurt instanceof ServerPlayer player) {
 				// Not the item in use: an axe has already knocked the shield down.
-				setOff(player, player.getItemInHand(player.getUsedItemHand()), Job.BLOCK, facing(player, player.position().add(0, player.getBbHeight() * 0.6, 0).add(player.getLookAngle().scale(0.5)), player.getLookAngle(), true), null);
+				setOff(player, player.getItemInHand(player.getUsedItemHand()), Job.BLOCK, () -> facing(player, player.position().add(0, player.getBbHeight() * 0.6, 0).add(player.getLookAngle().scale(0.5)), player.getLookAngle(), true), null);
 			}
 		});
 		// A blow that kills isn't in the event above.
@@ -79,7 +81,7 @@ public final class Charms {
 	private static void hit(LivingEntity hurt, DamageSource source) {
 		// Only a blow by hand. The spell of a charm hurts too, and would set itself off again.
 		if (source.is(DamageTypeTags.IS_PLAYER_ATTACK) && source.getEntity() instanceof ServerPlayer player) {
-			setOff(player, player.getMainHandItem(), Job.HIT, struck(player, hurt.getBoundingBox().getCenter()), hurt);
+			setOff(player, player.getMainHandItem(), Job.HIT, () -> struck(player, hurt.getBoundingBox().getCenter()), hurt);
 		}
 	}
 
@@ -92,7 +94,7 @@ public final class Charms {
 	public static void jump(ServerPlayer player) {
 		if (canJump(player)) {
 			// The drawing is on the sole and pushes up. Its top points ahead, so marks there lean the jump forwards.
-			setOff(player, boots(player), Job.JUMP, facing(player, player.position(), new Vec3(0, 1, 0), false), null);
+			setOff(player, boots(player), Job.JUMP, () -> facing(player, player.position(), new Vec3(0, 1, 0), false), null);
 		}
 	}
 
@@ -111,7 +113,8 @@ public final class Charms {
 		return new Origin(player.level(), player, at, out, right, out.y > 0.99 ? Vec3.directionFromRotation(0, player.getYRot()).scale(-1) : out.cross(right).normalize(), held);
 	}
 
-	private static void setOff(ServerPlayer player, ItemStack item, Job job, Origin origin, @Nullable LivingEntity struck) {
+	/** @param origin worked out when the spell is cast, because a falling player would have left it behind by then */
+	private static void setOff(ServerPlayer player, ItemStack item, Job job, Supplier<Origin> origin, @Nullable LivingEntity struck) {
 		Charm charm = item.get(InkItems.CHARM);
 		long now = player.level().getGameTime();
 		Map<Job, Long> last = LAST.computeIfAbsent(player, any -> new EnumMap<>(Job.class));
@@ -119,17 +122,18 @@ public final class Charms {
 			return;
 		}
 		last.put(job, now);
-		SET_OFF.add(() -> cast(player, item, charm, origin, struck));
+		ServerLevel level = player.level();
+		SET_OFF.add(() -> cast(player, item, charm, level, origin, struck));
 	}
 
-	private static void cast(ServerPlayer player, ItemStack item, Charm charm, Origin origin, @Nullable LivingEntity struck) {
+	private static void cast(ServerPlayer player, ItemStack item, Charm charm, ServerLevel level, Supplier<Origin> origin, @Nullable LivingEntity struck) {
 		if (Pages.isReading(player, charm.drawing())) {
 			return; // Waiting could push out a page, which matters more than one use of a charm.
 		}
 		Pages.read(player, charm.drawing(), inkworks -> {
 			// Reading takes a moment, and the item may be gone or have another charm by then.
 			Charm still = item.get(InkItems.CHARM);
-			if (still == null || !still.drawing().equals(charm.drawing()) || !player.isAlive() || player.level() != origin.level() || !Pages.explain(player, inkworks)) {
+			if (still == null || !still.drawing().equals(charm.drawing()) || !player.isAlive() || player.level() != level || !Pages.explain(player, inkworks)) {
 				return;
 			}
 			// The blow itself starts a pause that would swallow the harm of its own spell.
@@ -142,7 +146,7 @@ public final class Charms {
 			for (Inkwork inkwork : inkworks) {
 				if (!inkwork.unreadable()) {
 					Spell spell = Spell.of(inkwork, inkwork.radius() * PageDrawing.BLOCKS);
-					Casting.cast(spell, origin);
+					Casting.cast(spell, origin.get());
 					wear = Math.max(wear, SECONDS_A_TIME / spell.seconds());
 				}
 			}
