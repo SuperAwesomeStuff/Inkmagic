@@ -3,11 +3,14 @@ package com.superawesomestuff.inkmagic.client;
 import com.superawesomestuff.inkmagic.client.charm.CharmClient;
 import com.superawesomestuff.inkmagic.client.copybook.CopybookScreen;
 import com.superawesomestuff.inkmagic.client.echo.EchoRenderer;
+import com.superawesomestuff.inkmagic.client.page.DrawingPicture;
+import com.superawesomestuff.inkmagic.client.page.Flares;
 import com.superawesomestuff.inkmagic.client.page.PageScreen;
 import com.superawesomestuff.inkmagic.client.surface.BlockPen;
 import com.superawesomestuff.inkmagic.client.surface.InkworkRenderer;
 import com.superawesomestuff.inkmagic.copybook.CopybookItem;
 import com.superawesomestuff.inkmagic.echo.EchoBlock;
+import com.superawesomestuff.inkmagic.page.DrawingTooltip;
 import com.superawesomestuff.inkmagic.page.PageItem;
 import com.superawesomestuff.inkmagic.spell.Push;
 import com.superawesomestuff.inkmagic.surface.InkworkEntity;
@@ -15,6 +18,7 @@ import com.superawesomestuff.inkmagic.surface.ShowInkwork;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -37,6 +41,8 @@ public class InkmagicClient implements ClientModInitializer {
 		});
 		ClientPlayNetworking.registerGlobalReceiver(Push.TYPE, (push, context) -> context.player().setDeltaMovement(push.on(context.player().getDeltaMovement())));
 		BlockPen.register();
+		Flares.register();
+		ClientTooltipComponentCallback.EVENT.register(image -> image instanceof DrawingTooltip tooltip ? new DrawingPicture(tooltip.drawing()) : null);
 		CharmClient.register();
 	}
 }

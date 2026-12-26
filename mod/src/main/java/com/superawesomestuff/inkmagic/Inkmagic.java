@@ -3,6 +3,7 @@ package com.superawesomestuff.inkmagic;
 import com.superawesomestuff.inkmagic.charm.Charms;
 import com.superawesomestuff.inkmagic.copybook.Copybook;
 import com.superawesomestuff.inkmagic.echo.EchoBlock;
+import com.superawesomestuff.inkmagic.page.Flare;
 import com.superawesomestuff.inkmagic.page.Pages;
 import com.superawesomestuff.inkmagic.spell.Push;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
@@ -22,6 +23,7 @@ public class Inkmagic implements ModInitializer {
 		Rules.register();
 		InkItems.register();
 		PayloadTypeRegistry.clientboundPlay().register(Push.TYPE, Push.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(Flare.TYPE, Flare.CODEC);
 		Copybook.register();
 		EchoBlock.register();
 		Pages.register();

@@ -37,9 +37,4 @@ public class PageItem extends Item {
 		}
 		return InteractionResult.SUCCESS;
 	}
-
-	@Override
-	public boolean isFoil(ItemStack stack) {
-		return stack.has(InkItems.DRAWING);
-	}
 }

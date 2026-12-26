@@ -66,13 +66,14 @@ public class CopybookScreen extends Screen {
 				forbidden++;
 			}
 		}
-		int below = TOP + size + 6, third = (size - 8) / 3;
+		// The guide button has the longest label.
+		int below = TOP + size + 6, third = (size - 8) * 3 / 10;
 		this.addRenderableWidget(Button.builder(Component.translatable("inkmagic.page.undo"), button -> this.sheet.undo()).bounds(sheetLeft, below, third, 20).build());
 		this.addRenderableWidget(Button.builder(Component.translatable("inkmagic.copybook.clear"), button -> this.sheet.clear()).bounds(sheetLeft + third + 4, below, third, 20).build());
 		this.addRenderableWidget(Button.builder(this.guideLabel(), button -> {
 			this.guided = !this.guided;
 			button.setMessage(this.guideLabel());
-		}).bounds(sheetLeft + 2 * (third + 4), below, third, 20).build());
+		}).bounds(sheetLeft + 2 * (third + 4), below, size - 2 * (third + 4), 20).build());
 	}
 
 	public int sheetSize() {

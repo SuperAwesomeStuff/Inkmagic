@@ -71,6 +71,23 @@ ITEMS = {
 ...dppppppppd...
 ....dddddddd....
 ................""",
+    "drawn_page": """
+................
+..dddddddddd....
+..dPPPPPPPPPd...
+..dPPPiiiPPPpd..
+..dPPiPPPiPPPd..
+..dPiPPPPPiPPd..
+..dPiPPvPPPiPd..
+..diPPvlvPPiPd..
+..diPPvlvPPiPd..
+..dPiPPvPPPiPd..
+..dPiPPPPPiPPd..
+..dPPiPPPiPPpd..
+..dpPPiiiPPppd..
+...dppppppppd...
+....dddddddd....
+................""",
     "pen": """
 .............ff.
 ...........ffFf.

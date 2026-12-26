@@ -15,6 +15,7 @@ The tags `inkmagic:charm/jump`, `charm/break`, `charm/hit` and `charm/block` lis
 
 - **Several rings:** all of them go off together, open or not.
 - **Your own spell** passes you by, unless it has a Bloom or a Loft. On boots it always moves you.
+- **To see it work:** the drawing lights up where its spell comes out, under the boots for a jump.
 - **Pause:** an item does this at most every 5 ticks. A tool from another mod that breaks many blocks at once casts once, at the block you mined.
 - **Harm adds to the blow.** The pause after a hit doesn't protect the creature from the spell of that same hit.
 - **When:** spells go off at the end of the tick, after the blow or the mining is over.

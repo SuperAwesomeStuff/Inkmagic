@@ -7,6 +7,7 @@ import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.surface.InkworkEntity;
 import com.superawesomestuff.inkmagic.surface.Surface;
 import java.util.List;
+import java.util.function.Function;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -58,27 +59,45 @@ public class InkworkRenderer extends EntityRenderer<InkworkEntity, InkworkRender
 			int colour = strength << 24 | (state.glow == 0 ? darkened(INK, state.lightCoords) : ARGB.linearLerp(0.2F + 0.3F * breath, state.glow, 0xFFFFFF) & 0xFFFFFF);
 			out.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) -> ink(state.surface, state.strokes, at, colour, pose, vertices));
 			if (state.glow != 0) {
-				// Beside the ink and not under it, because the game may draw either first and light on top would wash out the colour.
-				int edge = state.glow, halo = Math.round(strength * (0.4F + 0.3F * breath)) << 24 | edge;
-				out.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vertices) -> {
-					strip(state.surface, state.strokes, at, HALO_HEIGHT, -HALO_WIDTH, edge, -HALF_WIDTH, halo, pose, vertices);
-					strip(state.surface, state.strokes, at, HALO_HEIGHT, HALF_WIDTH, halo, HALO_WIDTH, edge, pose, vertices);
-				});
+				halo(state.strokes, state.surface::toWorld, state.surface.out(), at, state.glow, Math.round(strength * (0.4F + 0.3F * breath)), 1, poseStack, out);
 			}
 		}
 	}
 
 	static void ink(Surface surface, List<Stroke> strokes, Vec3 from, int colour, PoseStack.Pose pose, VertexConsumer vertices) {
-		strip(surface, strokes, from, INK_HEIGHT, -HALF_WIDTH, colour, HALF_WIDTH, colour, pose, vertices);
+		strip(strokes, surface::toWorld, surface.out().scale(INK_HEIGHT).subtract(from), -HALF_WIDTH, colour, HALF_WIDTH, colour, pose, vertices);
+	}
+
+	/**
+	 * Lines of light that aren't on a block.
+	 *
+	 * @param strokes in blocks
+	 * @param strength from 0 to 1
+	 * @param width 1 is a line on a block, and below 0 shows it from the other side
+	 */
+	public static void light(List<Stroke> strokes, Function<Dot, Vec3> place, Vec3 facing, Vec3 from, int glow, float strength, float width, PoseStack poseStack, SubmitNodeCollector out) {
+		int alpha = Math.round(255 * strength), line = alpha << 24 | ARGB.linearLerp(0.5F, glow, 0xFFFFFF) & 0xFFFFFF;
+		Vec3 lift = facing.scale(INK_HEIGHT).subtract(from);
+		out.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) -> strip(strokes, place, lift, -HALF_WIDTH * width, line, HALF_WIDTH * width, line, pose, vertices));
+		halo(strokes, place, facing, from, glow, Math.round(0.7F * alpha), width, poseStack, out);
+	}
+
+	/** Beside the ink and not under it, because the game may draw either first and light on top would wash out the colour. */
+	private static void halo(List<Stroke> strokes, Function<Dot, Vec3> place, Vec3 facing, Vec3 from, int edge, int alpha, float width, PoseStack poseStack, SubmitNodeCollector out) {
+		int halo = alpha << 24 | edge;
+		Vec3 lift = facing.scale(HALO_HEIGHT).subtract(from);
+		out.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vertices) -> {
+			strip(strokes, place, lift, -HALO_WIDTH * width, edge, -HALF_WIDTH * width, halo, pose, vertices);
+			strip(strokes, place, lift, HALF_WIDTH * width, halo, HALO_WIDTH * width, edge, pose, vertices);
+		});
 	}
 
 	/**
 	 * One band along each stroke, from one distance beside the line to another. Its pieces share their corners, because pieces
 	 * that overlap would flicker and shine twice as bright there.
 	 */
-	private static void strip(Surface surface, List<Stroke> strokes, Vec3 from, float height, float left, int leftColour, float right, int rightColour,
+	private static void strip(List<Stroke> strokes, Function<Dot, Vec3> place, Vec3 lift, float left, int leftColour, float right, int rightColour,
 		PoseStack.Pose pose, VertexConsumer vertices) {
-		Vec3 lift = surface.out().scale(height).subtract(from);
 		for (Stroke stroke : strokes) {
 			List<Dot> dots = stroke.dots();
 			Vec3 lastLeft = null, lastRight = null;
@@ -91,8 +110,8 @@ public class InkworkRenderer extends EntityRenderer<InkworkEntity, InkworkRender
 				// Square to the turn, and longer in sharp corners so that the band stays as wide. Limited, or a tight one would grow a spike.
 				float wide = 1 / Math.max(length / Math.max(length(in) + length(out), 1), 0.6F);
 				Dot side = new Dot(-y / length * wide, x / length * wide);
-				Vec3 nextLeft = surface.toWorld(new Dot(at.x() + side.x() * left, at.y() + side.y() * left)).add(lift);
-				Vec3 nextRight = surface.toWorld(new Dot(at.x() + side.x() * right, at.y() + side.y() * right)).add(lift);
+				Vec3 nextLeft = place.apply(new Dot(at.x() + side.x() * left, at.y() + side.y() * left)).add(lift);
+				Vec3 nextRight = place.apply(new Dot(at.x() + side.x() * right, at.y() + side.y() * right)).add(lift);
 				if (lastLeft != null) {
 					vertex(lastLeft, leftColour, pose, vertices);
 					vertex(lastRight, rightColour, pose, vertices);

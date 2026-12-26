@@ -9,10 +9,14 @@ import com.superawesomestuff.inkmagic.reading.Stroke;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.DoublePredicate;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 
 /** Paper on a screen: left button draws and right button rubs out whole strokes. */
 public final class Sheet {
@@ -20,11 +24,15 @@ public final class Sheet {
 	/** Closer dots than this, in page units, add nothing to the line. */
 	private static final float STEP = PageDrawing.SIZE / 160F;
 	private static final float RUBBER = PageDrawing.SIZE / 40F;
+	/** How much line makes a sound. */
+	private static final float SCRATCH = PageDrawing.SIZE / 5F;
 
 	private final List<Stroke> strokes;
 	private final DoublePredicate hasInk;
 	private List<Dot> drawing;
 	private int left, top, size;
+	/** How much line was drawn since the pen last scratched. */
+	private float unheard = SCRATCH;
 
 	/** @param hasInk whether there's enough for that much more line, in page widths */
 	public Sheet(List<Stroke> strokes, DoublePredicate hasInk) {
@@ -90,6 +98,11 @@ public final class Sheet {
 		float more = this.drawing.getLast().distanceTo(dot);
 		if (more >= STEP && this.hasInk.test(more / PageDrawing.SIZE) && this.drawing.size() + this.strokes.stream().mapToInt(stroke -> stroke.dots().size()).sum() < InkworkReader.MOST_DOTS_READ) {
 			this.drawing.add(dot);
+			this.unheard += more;
+			if (this.unheard >= SCRATCH) {
+				this.unheard = 0;
+				Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.BRUSH_GENERIC), 1.7F, 0.15F));
+			}
 		}
 		return true;
 	}
@@ -106,9 +119,13 @@ public final class Sheet {
 		this.strokes.removeIf(stroke -> stroke.dots().stream().anyMatch(dot -> dot.distanceTo(at) < RUBBER));
 	}
 
+	static void paper(GuiGraphicsExtractor graphics, int left, int top, int size) {
+		graphics.blit(GuiPipeline.TEXTURED, PAPER, left, top, 0, 0, size, size, size, size);
+	}
+
 	/** @param guide lines to trace, drawn faintly under the ink */
 	public void draw(GuiGraphicsExtractor graphics, List<Stroke> guide) {
-		graphics.blit(GuiPipeline.TEXTURED, PAPER, this.left, this.top, 0, 0, this.size, this.size, this.size, this.size);
+		paper(graphics, this.left, this.top, this.size);
 		InkLines.draw(graphics, guide, this.left, this.top, this.size, InkLines.FAINT);
 		InkLines.draw(graphics, this.strokes(), this.left, this.top, this.size, InkLines.INK);
 	}

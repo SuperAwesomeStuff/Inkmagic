@@ -200,7 +200,9 @@ public final class Thresholds {
 		}
 		following.forEach(entity -> take(entity, level, there));
 		burn(level, here);
-		burn(level, there);
+		if (!there.drawing.equals(here.drawing)) {
+			burn(level, there);
+		}
 	}
 
 	private static boolean hasCrouched(ServerPlayer player) {
@@ -261,7 +263,7 @@ public final class Thresholds {
 					return near ? last : first;
 				}
 				// A low ceiling may leave space further down, but not on the other side of a floor.
-				if (!near || !level.noCollision(entity, new AABB(front, at).inflate(0.04))) {
+				if (!near || !level.noCollision(entity, new AABB(ring.at.add(ring.out.scale(0.05)), at).inflate(0.04))) {
 					return null;
 				}
 				continue;
