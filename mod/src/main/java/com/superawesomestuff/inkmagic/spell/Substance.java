@@ -33,7 +33,7 @@ import net.minecraft.world.level.material.Fluids;
 
 /** What a heart is made of, and what that does to whatever it touches. A mix does what each of its substances does. */
 enum Substance {
-	EMBER(Symbol.EMBER, ParticleTypes.FLAME, SoundEvents.FIRECHARGE_USE, 0.1F, 1) {
+	EMBER(Symbol.EMBER, 0xFF8A2B, ParticleTypes.FLAME, SoundEvents.FIRECHARGE_USE, 0.1F, 1) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
 			entity.setTicksFrozen(0);
@@ -59,7 +59,7 @@ enum Substance {
 			return sources.source(DamageTypes.IN_FIRE, by);
 		}
 	},
-	TIDE(Symbol.TIDE, ParticleTypes.SPLASH, SoundEvents.PLAYER_SPLASH, 0.6F, 0) {
+	TIDE(Symbol.TIDE, 0x3FA9F5, ParticleTypes.SPLASH, SoundEvents.PLAYER_SPLASH, 0.6F, 0) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
 			entity.clearFire();
@@ -76,15 +76,15 @@ enum Substance {
 			}
 		}
 	},
-	LOAM(Symbol.LOAM, ParticleTypes.DUST_PLUME, SoundEvents.BRUSH_GRAVEL_COMPLETED, 0.4F, 1.5F) {
+	LOAM(Symbol.LOAM, 0xB98A56, ParticleTypes.DUST_PLUME, SoundEvents.BRUSH_GRAVEL_COMPLETED, 0.4F, 1.5F) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
-			if (entity instanceof LivingEntity living) {
+			if (!soft && entity instanceof LivingEntity living) {
 				living.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1));
 			}
 		}
 	},
-	GALE(Symbol.GALE, ParticleTypes.CLOUD, SoundEvents.WIND_CHARGE_BURST.value(), 1.6F, 0) {
+	GALE(Symbol.GALE, 0xBFF5E0, ParticleTypes.CLOUD, SoundEvents.WIND_CHARGE_BURST.value(), 1.6F, 0) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
 			entity.resetFallDistance();
@@ -97,7 +97,7 @@ enum Substance {
 			}
 		}
 	},
-	GLOW(Symbol.GLOW, ParticleTypes.END_ROD, SoundEvents.AMETHYST_BLOCK_CHIME, 0, 0) {
+	GLOW(Symbol.GLOW, 0xFFE99A, ParticleTypes.END_ROD, SoundEvents.AMETHYST_BLOCK_CHIME, 0, 0) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
 			if (entity instanceof LivingEntity living) {
@@ -105,7 +105,7 @@ enum Substance {
 			}
 		}
 	},
-	RIME(Symbol.RIME, ParticleTypes.SNOWFLAKE, SoundEvents.PLAYER_HURT_FREEZE, 0.2F, 0.75F) {
+	RIME(Symbol.RIME, 0x9FE3FF, ParticleTypes.SNOWFLAKE, SoundEvents.PLAYER_HURT_FREEZE, 0.2F, 0.75F) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
 			entity.clearFire();
@@ -128,7 +128,7 @@ enum Substance {
 			return sources.source(DamageTypes.FREEZE, by);
 		}
 	},
-	VERDURE(Symbol.VERDURE, ParticleTypes.HAPPY_VILLAGER, SoundEvents.BONE_MEAL_USE, 0, 0) {
+	VERDURE(Symbol.VERDURE, 0x7ED957, ParticleTypes.HAPPY_VILLAGER, SoundEvents.BONE_MEAL_USE, 0, 0) {
 		@Override
 		void touch(ServerLevel level, BlockPos pos, BlockState state, BlockChanges changes, boolean soft) {
 			if (state.getBlock() instanceof BonemealableBlock && level.getRandom().nextInt(4) == 0) {
@@ -136,7 +136,7 @@ enum Substance {
 			}
 		}
 	},
-	VOLT(Symbol.VOLT, ParticleTypes.ELECTRIC_SPARK, SoundEvents.TRIDENT_THUNDER.value(), 0.3F, 2) {
+	VOLT(Symbol.VOLT, 0xC79BFF, ParticleTypes.ELECTRIC_SPARK, SoundEvents.TRIDENT_THUNDER.value(), 0.3F, 2) {
 		@Override
 		DamageSource harm(DamageSources sources, Entity by) {
 			return sources.source(DamageTypes.LIGHTNING_BOLT, by);
@@ -147,13 +147,15 @@ enum Substance {
 	private static final ResourceKey<DamageType> SPELL = ResourceKey.create(Registries.DAMAGE_TYPE, Inkmagic.id("spell"));
 
 	final Symbol heart;
+	final int colour;
 	final ParticleOptions particle;
 	final SoundEvent sound;
 	/** How hard it shoves, and how much it hurts, at a power of 1. */
 	final float force, harm;
 
-	Substance(Symbol heart, ParticleOptions particle, SoundEvent sound, float force, float harm) {
+	Substance(Symbol heart, int colour, ParticleOptions particle, SoundEvent sound, float force, float harm) {
 		this.heart = heart;
+		this.colour = colour;
 		this.particle = particle;
 		this.sound = sound;
 		this.force = force;

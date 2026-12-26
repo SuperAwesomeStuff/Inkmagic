@@ -1,13 +1,29 @@
 package com.superawesomestuff.inkmagic.client;
 
 import com.superawesomestuff.inkmagic.client.page.PageScreen;
+import com.superawesomestuff.inkmagic.client.surface.BlockPen;
+import com.superawesomestuff.inkmagic.client.surface.InkworkRenderer;
 import com.superawesomestuff.inkmagic.page.PageItem;
+import com.superawesomestuff.inkmagic.surface.InkworkEntity;
+import com.superawesomestuff.inkmagic.surface.ShowInkwork;
+import com.superawesomestuff.inkmagic.surface.Surfaces;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRenderers;
 
 public class InkmagicClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		PageItem.openScreen = page -> Minecraft.getInstance().gui.setScreen(new PageScreen(page, Minecraft.getInstance().player));
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, Surfaces.INKWORK, InkworkRenderer::new);
+		ClientPlayNetworking.registerGlobalReceiver(ShowInkwork.TYPE, (packet, context) -> {
+			if (context.player().level().getEntity(packet.entity()) instanceof InkworkEntity inkwork) {
+				inkwork.show(packet.surface(), packet.strokes());
+				BlockPen.arrived(packet);
+			}
+		});
+		BlockPen.register();
 	}
 }

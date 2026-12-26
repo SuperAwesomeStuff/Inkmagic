@@ -161,6 +161,31 @@ public class ReadingTests {
 		helper.succeed();
 	}
 
+	/** On a block, an empty ring pops as soon as it's closed, so a heart drawn before its ring mustn't look like one. */
+	@GameTest
+	public void noSymbolAloneIsARing(GameTestHelper helper) {
+		for (Symbol symbol : Symbol.values()) {
+			List<Stroke> strokes = symbol(symbol, 0, 0, 0.5, 0.3);
+			for (int drawn = 1; drawn <= strokes.size(); drawn++) {
+				helper.assertTrue(InkworkReader.read(strokes.subList(0, drawn)).isEmpty(), "The first " + drawn + " strokes of " + symbol + " were read as a ring");
+			}
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void ringsApartAreReadApart(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>(Drawings.spell(Symbol.EMBER, Drawings.Mark.out(Symbol.LANCE)));
+		for (Stroke stroke : Drawings.spell(Symbol.TIDE)) {
+			strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(250 + dot.x() / 2, dot.y() / 2)).toList()));
+		}
+		List<Inkwork> inkworks = InkworkReader.read(strokes);
+		helper.assertTrue(inkworks.size() == 2 && inkworks.get(0).hearts().getFirst().symbol() == Symbol.EMBER && inkworks.get(0).marks().size() == 1
+			&& inkworks.get(1).hearts().getFirst().symbol() == Symbol.TIDE && inkworks.get(1).marks().isEmpty() && inkworks.stream().allMatch(inkwork -> inkwork.blots().isEmpty()),
+			"Read " + inkworks);
+		helper.succeed();
+	}
+
 	@GameTest
 	public void inkWithoutARingSaysNothing(GameTestHelper helper) {
 		helper.assertTrue(InkworkReader.read(symbol(Symbol.EMBER, 0, 0, 0.5, 0)).isEmpty(), "A symbol alone isn't a ring");
@@ -176,6 +201,6 @@ public class ReadingTests {
 		for (List<Stroke> part : parts) {
 			strokes.addAll(part);
 		}
-		return InkworkReader.read(strokes).orElseThrow(() -> helper.assertionException("No ring was found"));
+		return InkworkReader.read(strokes).stream().findFirst().orElseThrow(() -> helper.assertionException("No ring was found"));
 	}
 }

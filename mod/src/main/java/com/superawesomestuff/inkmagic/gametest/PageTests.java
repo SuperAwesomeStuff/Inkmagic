@@ -125,7 +125,7 @@ public class PageTests {
 	public void aDrawingSurvivesSaving(GameTestHelper helper) {
 		PageDrawing page = page(spellWithGap());
 		PageDrawing loaded = PageDrawing.CODEC.parse(JsonOps.INSTANCE, PageDrawing.CODEC.encodeStart(JsonOps.INSTANCE, page).getOrThrow()).getOrThrow();
-		helper.assertTrue(InkworkReader.read(loaded.strokes()).orElseThrow().hearts().getFirst().symbol() == Symbol.GALE, "The spell should be the same");
+		helper.assertTrue(InkworkReader.read(loaded.strokes()).getFirst().hearts().getFirst().symbol() == Symbol.GALE, "The spell should be the same");
 		helper.assertTrue(PageDrawing.CODEC.encodeStart(JsonOps.INSTANCE, loaded).getOrThrow().equals(PageDrawing.CODEC.encodeStart(JsonOps.INSTANCE, page).getOrThrow()), "Saving twice should change nothing");
 		helper.succeed();
 	}

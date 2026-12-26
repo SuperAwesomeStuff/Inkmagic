@@ -8,8 +8,12 @@
 	"inkmagic.page.undo": "Undo",
 	"inkmagic.page.no_ring": "There's no ring on this page, so nothing holds the magic",
 	"inkmagic.pen.dry": "The pen is dry. Carry a Bottle of Gall Ink to refill it",
+	"inkmagic.unreadable": "Nothing in the middle of the ring can be read as a heart",
+	"inkmagic.surface.refused": "Ink doesn't hold here",
+	"inkmagic.surface.far": "One drawing can't reach this far",
+	"inkmagic.surface.full": "There's too much ink here already",
+	"entity.inkmagic.inkwork": "Drawing",
 	"inkmagic.page.ink": "Ink: %s%%",
-	"death.attack.inkmagic.spell": "%1$s was struck down by a spell",
-	"death.attack.inkmagic.spell.player": "%1$s was struck down by a spell drawn by %2$s",
+	"death.attack.inkmagic.spell": "%1$s was struck down by a spell drawn by %2$s",
 	"death.attack.inkmagic.spell.item": "%1$s was struck down by a spell drawn by %2$s"
 }

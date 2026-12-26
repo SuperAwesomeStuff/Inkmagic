@@ -17,6 +17,7 @@ class Accuracy {
 		load();
 		loadRing();
 		plain();
+		alone();
 		for (double wobble : new double[] {0.5, 1.0, 1.6}) {
 			Map<String, Integer> outcomes = new ConcurrentHashMap<>();
 			IntStream.range(0, Symbol.values().length * DRAWINGS).parallel().forEach(i ->
@@ -93,13 +94,13 @@ class Accuracy {
 		if (!InkworkReader.read(again).equals(read)) {
 			return "changed by the order of strokes";
 		}
-		if (read.get().ring().closed() != closed) {
+		if (read.getFirst().ring().closed() != closed) {
 			return closed ? "closed ring read as open" : "open ring read as closed";
 		}
-		if (read.get().hearts().size() != 1 || read.get().hearts().getFirst().symbol() != heart) {
+		if (read.getFirst().hearts().size() != 1 || read.getFirst().hearts().getFirst().symbol() != heart) {
 			return "heart wrong";
 		}
-		List<String> got = new ArrayList<>(read.get().marks().stream().map(s -> s.symbol() + (s.reversed() ? "-" : "+")).toList());
+		List<String> got = new ArrayList<>(read.getFirst().marks().stream().map(s -> s.symbol() + (s.reversed() ? "-" : "+")).toList());
 		Collections.sort(expected);
 		Collections.sort(got);
 		if (got.equals(expected)) {
@@ -183,6 +184,24 @@ class Accuracy {
 			InkworkReader.read(strokes);
 		}
 		System.out.printf("a broken chain around dense strokes takes %.0f ms%n", (System.nanoTime() - start) / 4e6);
+	}
+
+	/** How often a symbol drawn before its ring is taken for a closed ring, which would lose it. */
+	static void alone() {
+		for (double wobble : new double[] {0, 0.3, 0.6, 1, 1.6}) {
+			Random random = new Random(11);
+			int rings = 0, count = 0;
+			for (Symbol symbol : Symbol.values()) {
+				for (int i = 0; i < 300; i++) {
+					List<Stroke> strokes = draw(symbol, random.nextDouble() * Math.TAU, wobble, random);
+					for (int drawn = 1; drawn <= strokes.size(); drawn++) {
+						count++;
+						rings += InkworkReader.read(strokes.subList(0, drawn)).stream().anyMatch(inkwork -> inkwork.ring().closed()) ? 1 : 0;
+					}
+				}
+			}
+			System.out.printf("unfinished symbols taken for a closed ring, wobble %.1f: %d of %d%n", wobble, rings, count);
+		}
 	}
 
 	/** How often a plain shape, drawn in a mark's or a heart's place, passes for a symbol. */

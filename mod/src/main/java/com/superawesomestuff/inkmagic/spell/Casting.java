@@ -34,24 +34,30 @@ public final class Casting {
 	}
 
 	public static void cast(Spell spell, Origin origin) {
+		cast(spell, origin, true);
+	}
+
+	/** @param loud a spell that works for minutes would drown out and hide everything if each casting made a sound and a cloud */
+	public static void cast(Spell spell, Origin origin, boolean loud) {
 		ServerLevel level = origin.level();
 		if (spell.hearts().isEmpty()) {
 			pop(origin);
 			return;
 		}
-		List<Substance> substances = spell.hearts().stream().map(Substance::of).toList();
+		// Weakest first: the pause after a hit remembers the last one, so ending on the hardest keeps quick casts from adding up.
+		List<Substance> substances = spell.hearts().stream().map(Substance::of).sorted(Comparator.comparingDouble(substance -> substance.harm)).toList();
 		Vec3 aim = waver(origin.aim(spell), spell.steadiness(), level.getRandom());
 		Reach reach = Reach.of(spell, origin.at(), aim);
-		boolean soft = spell.amount(Symbol.HUSH) > 0;
+		// Without a caster there's nobody to answer for harm.
+		boolean soft = spell.amount(Symbol.HUSH) > 0 || origin.caster() == null;
 		for (Entity entity : level.getEntities((Entity) null, reach.box(), entity -> canTouch(origin, entity))) {
 			Vec3 middle = entity.getBoundingBox().getCenter();
-			// The caster holds the page, so a spell never starts by hitting them.
-			if (reach.contains(middle) && !(entity == origin.caster() && spell.amount(Symbol.BLOOM) == 0 && spell.amount(Symbol.LOFT) == 0)) {
+			if (reach.contains(middle) && !(origin.held() && entity == origin.caster() && spell.amount(Symbol.BLOOM) == 0 && spell.amount(Symbol.LOFT) == 0)) {
 				touch(spell, substances, origin, reach, aim, entity, middle, soft);
 			}
 		}
 		changeBlocks(spell, substances, origin, reach, soft);
-		show(substances, origin, reach, spell.power());
+		show(substances, origin, reach, spell.power(), loud);
 	}
 
 	/** A ring with nothing in it lets go of its magic at once: a harmless push. */
@@ -71,7 +77,10 @@ public final class Casting {
 		if (!entity.isAlive() || entity.isSpectator() || entity instanceof BlockAttachedEntity || entity instanceof ArmorStand) {
 			return false;
 		}
-		return !(entity instanceof Player player) || player == origin.caster() || origin.caster() != null && origin.caster().canHarmPlayer(player);
+		if (!(entity instanceof Player player) || player == origin.caster()) {
+			return true;
+		}
+		return origin.caster() == null ? origin.level().isPvpAllowed() : origin.caster().canHarmPlayer(player);
 	}
 
 	/** An unsteady spell goes off to one side, by up to 35 degrees. */
@@ -106,7 +115,7 @@ public final class Casting {
 		Vec3 motion = along
 			.add(outward.scale(asked * Math.clamp(spell.amount(Symbol.BLOOM) - spell.amount(Symbol.KNOT), -2, 2)))
 			.add(0, asked * spell.amount(Symbol.LOFT), 0);
-		push(entity, motion.scale(0.5 * spell.power() * (soft ? 0.5 : 1)));
+		push(entity, motion.scale(0.5 * spell.power() * (hush > 0 ? 0.5 : 1)));
 	}
 
 	private static void push(Entity entity, Vec3 motion) {
@@ -127,6 +136,11 @@ public final class Casting {
 				return;
 			}
 			BlockState state = level.getBlockState(pos);
+			// A lattice or ice that covered its own drawing, or a spell that dug it up, would stop at once.
+			double out = Vec3.atCenterOf(pos).subtract(origin.at()).dot(origin.out());
+			if (!origin.held() && (out > 0 && out < 1 ? lattice > 0 || !state.getFluidState().isEmpty() : (lattice < 0 || knot < 0) && out < 0 && out > -1)) {
+				continue;
+			}
 			if (lattice > 0) {
 				substances.stream().map(Casting::solid).filter(block -> block != Blocks.AIR).findFirst()
 					.filter(block -> level.isUnobstructed(null, block.defaultBlockState().getCollisionShape(level, pos).move(pos)))
@@ -171,7 +185,7 @@ public final class Casting {
 		};
 	}
 
-	private static void show(List<Substance> substances, Origin origin, Reach reach, float power) {
+	private static void show(List<Substance> substances, Origin origin, Reach reach, float power, boolean loud) {
 		ServerLevel level = origin.level();
 		Vec3 line = reach.to().subtract(reach.from());
 		int steps = 1 + (int) line.length();
@@ -182,9 +196,11 @@ public final class Casting {
 				if (i < steps && at.distanceTo(origin.at()) < CLEAR_VIEW) {
 					continue;
 				}
-				level.sendParticles(substance.particle, at.x, at.y, at.z, 6 + Math.round(4 * power), spread, spread, spread, 0.02);
+				level.sendParticles(substance.particle, at.x, at.y, at.z, Math.round((6 + 4 * power) / (loud ? 1 : 3)), spread, spread, spread, 0.02);
 			}
-			level.playSound(null, reach.from().x, reach.from().y, reach.from().z, substance.sound, SoundSource.PLAYERS, 0.7F, 1.2F - 0.08F * power);
+			if (loud) {
+				level.playSound(null, reach.from().x, reach.from().y, reach.from().z, substance.sound, SoundSource.PLAYERS, 0.7F, 1.2F - 0.08F * power);
+			}
 		}
 	}
 }

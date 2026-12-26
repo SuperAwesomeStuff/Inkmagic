@@ -184,6 +184,7 @@ public class SpellTests {
 		float rime = harm(helper, 1, Symbol.RIME), volt = harm(helper, 1, Symbol.VOLT), both = harm(helper, 1, Symbol.RIME, Symbol.VOLT);
 		helper.assertTrue(rime > 0 && volt > 0 && Math.abs(both - rime - volt) < 0.05F, "Rime " + rime + ", volt " + volt + ", both " + both);
 		helper.assertTrue(Math.abs(harm(helper, 3, Symbol.VOLT) - volt) < 0.05F, "Three casts in one tick should hurt like one");
+		helper.assertTrue(Math.abs(harm(helper, 3, Symbol.LOAM, Symbol.RIME) - harm(helper, 1, Symbol.LOAM, Symbol.RIME)) < 0.05F, "So should three casts of a mix");
 		helper.succeed();
 	}
 
@@ -251,7 +252,7 @@ public class SpellTests {
 	}
 
 	/** Stands in for a mod that protects claims. */
-	private static final Set<BlockPos> CLAIMED = ConcurrentHashMap.newKeySet();
+	static final Set<BlockPos> CLAIMED = ConcurrentHashMap.newKeySet();
 
 	static {
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> !CLAIMED.contains(pos));
@@ -262,7 +263,7 @@ public class SpellTests {
 	}
 
 	private static Spell read(List<Stroke> drawing, float radius) {
-		return Spell.of(InkworkReader.read(drawing).orElseThrow(), radius);
+		return Spell.of(InkworkReader.read(drawing).getFirst(), radius);
 	}
 
 	private static void cast(GameTestHelper helper, List<Stroke> drawing) {
@@ -271,6 +272,6 @@ public class SpellTests {
 
 	private static Origin origin(GameTestHelper helper, ServerPlayer caster) {
 		Vec3 at = helper.absoluteVec(new Vec3(1, 2.5, 4.5));
-		return new Origin(helper.getLevel(), caster, at, new Vec3(1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, -1, 0));
+		return new Origin(helper.getLevel(), caster, at, new Vec3(1, 0, 0), new Vec3(0, 0, 1), new Vec3(0, -1, 0), true);
 	}
 }

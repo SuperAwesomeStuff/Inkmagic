@@ -13,6 +13,7 @@ public class SingleplayerPlayClientTest implements FabricClientGameTest {
 			singleplayer.getConnection().waitForChunksRender();
 			WorldPlay.play(context, singleplayer.getServer(), "singleplayer");
 			PagePlay.play(context, singleplayer.getServer(), "singleplayer");
+			SurfacePlay.play(context, singleplayer.getServer(), "singleplayer");
 		}
 	}
 }

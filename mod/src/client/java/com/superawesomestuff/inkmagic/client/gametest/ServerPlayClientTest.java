@@ -15,6 +15,7 @@ public class ServerPlayClientTest implements FabricClientGameTest {
 			connection.waitForChunksRender();
 			WorldPlay.play(context, server, "server");
 			PagePlay.play(context, server, "server");
+			SurfacePlay.play(context, server, "server");
 		}
 	}
 }

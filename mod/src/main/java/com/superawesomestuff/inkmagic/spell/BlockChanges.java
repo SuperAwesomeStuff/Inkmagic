@@ -11,10 +11,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The only way a spell changes blocks. It changes nothing the caster couldn't change by hand, and only so many blocks each
+ * The only way magic changes blocks. It changes nothing the caster couldn't change by hand, and only so many blocks each
  * time the spell acts.
  */
-final class BlockChanges {
+public final class BlockChanges {
 	private final ServerLevel level;
 	private final @Nullable ServerPlayer caster;
 	private int left;
@@ -52,14 +52,21 @@ final class BlockChanges {
 		}
 		// Refusals count too, or a spell in a claim would ask thousands of times.
 		this.left--;
-		if (!this.caster.mayBuild() || !this.level.mayInteract(this.caster, pos)) {
-			return false;
-		}
-		if (!PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(this.level, this.caster, pos, old, null)) {
-			PlayerBlockBreakEvents.CANCELED.invoker().onBlockBreakCanceled(this.level, this.caster, pos, old, null);
-			return false;
-		}
 		// Not AFTER: other mods answer it with what the tool in the player's hand does, and no tool did this.
-		return change.getAsBoolean();
+		return mayChange(this.caster, pos) && change.getAsBoolean();
+	}
+
+	/** Asks claim mods too, as if the player was about to break the block by hand. */
+	public static boolean mayChange(ServerPlayer player, BlockPos pos) {
+		ServerLevel level = player.level();
+		if (!player.mayBuild() || !level.mayInteract(player, pos)) {
+			return false;
+		}
+		BlockState state = level.getBlockState(pos);
+		if (!PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state, null)) {
+			PlayerBlockBreakEvents.CANCELED.invoker().onBlockBreakCanceled(level, player, pos, state, null);
+			return false;
+		}
+		return true;
 	}
 }

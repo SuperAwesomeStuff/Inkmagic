@@ -28,16 +28,7 @@ The eight hearts and eight marks are [built](systems/spells.md).
 
 **Decided:**
 
-- **On blocks.** The spell comes out of the surface and keeps working until its ink wears out. Rubbing out any part of the ring stops it, and drawing the part back starts it again.
 - **Joined rings.** A line between two rings makes them work as one spell with both strengths. A ring inside another waits for the outer one, and the marks between them act on it.
-- **Redstone.** An open ring counts as closed while the block under its gap is powered.
-
-## Ink and tools
-
-**Decided:**
-
-- The [pen](systems/pages.md) also draws on blocks. **Chalk** is for blocks only (cheap, rough, rubs off when walked on), and the **scribing iron** is for lines that rain can't wash away.
-- Rain and flowing water wash ink off blocks. Honeycomb protects it.
 
 ## Charms
 
@@ -63,4 +54,4 @@ The eight hearts and eight marks are [built](systems/spells.md).
 
 ## Limits for servers
 
-**Decided:** caps on points per drawing, drawings per area, range, blocks changed per tick and working spells per player. Every block change checks spawn protection and fires the event that claim mods listen for. Game rules turn off block changes and forbidden magic.
+**Decided:** a cap on working spells for each player. Game rules turn off block changes and forbidden magic.
