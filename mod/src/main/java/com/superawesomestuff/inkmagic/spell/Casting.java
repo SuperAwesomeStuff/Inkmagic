@@ -7,6 +7,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -122,7 +123,14 @@ public final class Casting {
 		if (motion.lengthSqr() < 1e-4 || !entity.isPushable() && entity instanceof LivingEntity) {
 			return;
 		}
-		entity.push(motion.length() > FASTEST ? motion.normalize().scale(FASTEST) : motion);
+		// The server doesn't know a player's own speed, except from where they went.
+		Vec3 moving = entity instanceof ServerPlayer player ? player.getKnownMovement() : entity.getDeltaMovement();
+		if (motion.y > 0 && moving.y < 0) {
+			moving = new Vec3(moving.x, 0, moving.z); // A push up catches a fall.
+		}
+		double most = Math.max(FASTEST, moving.length());
+		Vec3 pushed = moving.add(motion);
+		entity.setDeltaMovement(pushed.length() > most ? pushed.normalize().scale(most) : pushed);
 		entity.syncVelocity = true;
 	}
 

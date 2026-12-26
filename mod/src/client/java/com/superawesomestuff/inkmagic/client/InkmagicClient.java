@@ -1,6 +1,7 @@
 package com.superawesomestuff.inkmagic.client;
 
 import com.superawesomestuff.inkmagic.client.page.PageScreen;
+import com.superawesomestuff.inkmagic.client.charm.CharmClient;
 import com.superawesomestuff.inkmagic.client.surface.BlockPen;
 import com.superawesomestuff.inkmagic.client.surface.InkworkRenderer;
 import com.superawesomestuff.inkmagic.page.PageItem;
@@ -25,5 +26,6 @@ public class InkmagicClient implements ClientModInitializer {
 			}
 		});
 		BlockPen.register();
+		CharmClient.register();
 	}
 }

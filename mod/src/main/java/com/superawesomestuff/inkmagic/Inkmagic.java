@@ -1,5 +1,6 @@
 package com.superawesomestuff.inkmagic;
 
+import com.superawesomestuff.inkmagic.charm.Charms;
 import com.superawesomestuff.inkmagic.page.Pages;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
 import net.fabricmc.api.ModInitializer;
@@ -16,6 +17,7 @@ public class Inkmagic implements ModInitializer {
 		InkItems.register();
 		Pages.register();
 		Surfaces.register();
+		Charms.register();
 		LOGGER.info("Inkmagic loaded");
 	}
 

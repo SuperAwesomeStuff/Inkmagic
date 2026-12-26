@@ -18,10 +18,6 @@ How a drawing is read is [built](systems/reading.md).
 
 - Every drawing stores the version of the symbol set it was read with, so changing a symbol later doesn't change old drawings. The version is stored, but nothing uses it yet.
 
-## Charms
-
-**Decided:** a page fixed to an item makes a *charm*. Its spell runs when the item does its usual job: boots when you jump in mid-air, a tool when it breaks a block, a shield when it blocks. The ink on a charm wears out and can be redrawn.
-
 ## Learning
 
 **Decided:**

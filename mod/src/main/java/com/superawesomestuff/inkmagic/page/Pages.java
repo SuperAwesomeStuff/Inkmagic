@@ -8,6 +8,7 @@ import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +31,15 @@ import net.minecraft.world.item.ItemStack;
 public final class Pages {
 	/** Players whose drawing is being read, and what to read after it. */
 	private static final Map<UUID, Optional<Runnable>> WAITING = new HashMap<>();
+
+	/** The last drawings that were read. Charms read theirs again and again. */
+	private static final Map<PageDrawing, List<Inkwork>> KNOWN = new LinkedHashMap<>(16, 0.75F, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<PageDrawing, List<Inkwork>> eldest) {
+			return this.size() > MOST_KNOWN;
+		}
+	};
+	private static final int MOST_KNOWN = 128;
 
 	private Pages() {
 	}
@@ -74,7 +84,12 @@ public final class Pages {
 		}
 		player.level().playSound(null, player, SoundEvents.INK_SAC_USE, SoundSource.PLAYERS, 0.5F, 1.4F);
 		// Closing the ring casts the spell, so a page saved with a whole ring goes off at once.
-		read(player, after, inkworks -> cast(player, drawn, inkworks.stream().filter(inkwork -> inkwork.closed()).toList()));
+		read(player, after, inkworks -> {
+			List<Inkwork> closed = inkworks.stream().filter(Inkwork::closed).toList();
+			if (inkworks.isEmpty() || !closed.isEmpty()) {
+				cast(player, drawn, closed);
+			}
+		});
 	}
 
 	/** Draws the last of every ring and lets the spells go. */
@@ -89,7 +104,12 @@ public final class Pages {
 	 * One at a time for each player, and the latest request waits. Reading is slow enough that anyone who kept asking could
 	 * hold up the whole server. Only used on the server thread.
 	 */
-	private static void read(ServerPlayer player, PageDrawing drawing, Consumer<List<Inkwork>> then) {
+	public static void read(ServerPlayer player, PageDrawing drawing, Consumer<List<Inkwork>> then) {
+		List<Inkwork> known = KNOWN.get(drawing);
+		if (known != null) {
+			then.accept(known);
+			return;
+		}
 		if (WAITING.containsKey(player.getUUID())) {
 			WAITING.put(player.getUUID(), Optional.of(() -> read(player, drawing, then)));
 			return;
@@ -101,11 +121,8 @@ public final class Pages {
 				if (error != null) {
 					throw error;
 				}
-				if (inkworks.isEmpty()) {
-					player.sendOverlayMessage(Component.translatable("inkmagic.page.no_ring"));
-				} else {
-					then.accept(inkworks);
-				}
+				KNOWN.put(drawing, inkworks);
+				then.accept(inkworks);
 			} catch (Throwable problem) {
 				Inkmagic.LOGGER.error("Couldn't read or cast a drawing", problem);
 			} finally {
@@ -114,19 +131,25 @@ public final class Pages {
 		}, player.level().getServer());
 	}
 
+	/** Says why there's nothing to cast, if that's so. */
+	public static boolean explain(ServerPlayer player, List<Inkwork> inkworks) {
+		if (inkworks.stream().allMatch(Inkwork::unreadable)) {
+			player.sendOverlayMessage(Component.translatable(inkworks.isEmpty() ? "inkmagic.page.no_ring" : "inkmagic.unreadable"));
+			return false;
+		}
+		return true;
+	}
+
 	private static void cast(ServerPlayer player, ItemStack page, List<Inkwork> inkworks) {
 		// The player may have thrown the page away or used it already while it was being read.
-		if (inkworks.isEmpty() || !player.isAlive() || player.isSpectator() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page)) {
-			return;
-		}
-		List<Inkwork> spells = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).toList();
-		if (spells.isEmpty()) {
-			player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
+		if (!player.isAlive() || player.isSpectator() || page.isEmpty() || !player.getInventory().contains(stack -> stack == page) || !explain(player, inkworks)) {
 			return;
 		}
 		page.shrink(1);
-		for (Inkwork inkwork : spells) {
-			Casting.cast(Spell.of(inkwork, inkwork.radius() * PageDrawing.BLOCKS), Origin.inHand(player));
+		for (Inkwork inkwork : inkworks) {
+			if (!inkwork.unreadable()) {
+				Casting.cast(Spell.of(inkwork, inkwork.radius() * PageDrawing.BLOCKS), Origin.inHand(player));
+			}
 		}
 	}
 }
