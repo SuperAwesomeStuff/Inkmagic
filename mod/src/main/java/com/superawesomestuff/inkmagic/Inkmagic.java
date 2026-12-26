@@ -17,6 +17,7 @@ public class Inkmagic implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		Rules.register();
 		InkItems.register();
 		PayloadTypeRegistry.clientboundPlay().register(Push.TYPE, Push.CODEC);
 		Copybook.register();

@@ -44,7 +44,7 @@ public enum Trials {
 		ServerLivingEntityEvents.AFTER_DEATH.register((dead, source) -> {
 			Touch last = TOUCHED.remove(dead);
 			// Fire and falls have nobody's name on them, and may well be what the spell did.
-			if (last != null && source.getEntity() == null && dead.level().getGameTime() - last.time < REMEMBERED && dead.level().getPlayerByUUID(last.caster) instanceof ServerPlayer caster) {
+			if (last != null && source.getEntity() == null && dead.level().getGameTime() - last.time < REMEMBERED && dead.level().getPlayerByUUID(last.caster) instanceof ServerPlayer caster && caster.isAlive()) { // The reward would be lost with a dead player's things.
 				LAST_BLOW.pass(caster);
 			}
 		});

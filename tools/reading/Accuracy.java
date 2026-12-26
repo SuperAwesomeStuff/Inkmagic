@@ -1,6 +1,7 @@
 import com.superawesomestuff.inkmagic.reading.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
 /** Draws every symbol badly, thousands of times, and counts what the reader makes of it. Run with tools/reading/accuracy.sh. */
@@ -20,6 +21,7 @@ class Accuracy {
 		loadCircles();
 		plain();
 		alone();
+		parts();
 		for (double wobble : new double[] {0.5, 1.0, 1.6}) {
 			Map<String, Integer> outcomes = new ConcurrentHashMap<>();
 			IntStream.range(0, Symbol.values().length * DRAWINGS).parallel().forEach(i ->
@@ -35,13 +37,13 @@ class Accuracy {
 		twoRings();
 		apart();
 		Random random = new Random(11);
-		int read = 0, scribbles = 4000;
+		int read = 0, forbidden = 0, scribbles = 4000;
 		for (int i = 0; i < scribbles; i++) {
-			if (SymbolReader.read(i % 2 == 0 ? Symbol.Kind.HEART : Symbol.Kind.MARK, scribble(random)).isPresent()) {
-				read++;
-			}
+			var sign = SymbolReader.read(i % 2 == 0 ? Symbol.Kind.HEART : Symbol.Kind.MARK, scribble(random));
+			read += sign.isPresent() ? 1 : 0;
+			forbidden += sign.isPresent() && sign.get().symbol().forbidden ? 1 : 0;
 		}
-		System.out.printf("scribbles taken for a symbol: %.1f%%%n", 100.0 * read / scribbles);
+		System.out.printf("scribbles taken for a symbol: %.1f%%, for a forbidden one: %d of %d%n", 100.0 * read / scribbles, forbidden, scribbles);
 	}
 
 	/** Whole drawings: a wobbly ring, open or closed, with a heart and up to eight marks, some of them reversed. */
@@ -309,6 +311,42 @@ class Accuracy {
 				}
 			}
 			System.out.printf("unfinished symbols taken for a closed ring, wobble %.1f: %d of %d%n", wobble, rings, count);
+		}
+	}
+
+	/**
+	 * How often what's left of a symbol, after rubbing out or rain or losing a block, passes for a different one. That would turn a
+	 * working spell into another.
+	 */
+	static void parts() {
+		for (double wobble : new double[] {0, 0.5, 1}) {
+			Map<String, Integer> read = new ConcurrentHashMap<>();
+			AtomicInteger forbidden = new AtomicInteger();
+			IntStream.range(0, Symbol.values().length * DRAWINGS).parallel().forEach(i -> {
+				Symbol symbol = Symbol.values()[i / DRAWINGS];
+				Random random = new Random(i * 17L + 3);
+				List<Stroke> left = new ArrayList<>(draw(symbol, symbol.kind == Symbol.Kind.HEART ? random.nextDouble() * Math.TAU : 0, wobble, random));
+				if (left.size() > 1 && i % 2 == 0) {
+					left.remove(random.nextInt(left.size()));
+				} else {
+					// A piece out of one line, up to all of it but a stub.
+					List<Dot> dots = left.remove(random.nextInt(left.size())).dots();
+					int from = random.nextInt(dots.size()), to = Math.min(dots.size(), from + (int) (dots.size() * (0.3 + 0.6 * random.nextDouble())));
+					for (List<Dot> piece : List.of(dots.subList(0, from), dots.subList(to, dots.size()))) {
+						if (piece.size() > 1) {
+							left.add(new Stroke(piece));
+						}
+					}
+				}
+				if (!left.isEmpty()) {
+					SymbolReader.read(symbol.kind, left).filter(sign -> sign.symbol() != symbol).ifPresent(sign -> {
+						read.merge(symbol + " as " + sign.symbol(), 1, Integer::sum);
+						forbidden.addAndGet(sign.symbol().forbidden ? 1 : 0);
+					});
+				}
+			});
+			System.out.printf("damaged symbols taken for another, wobble %.1f: %.2f%%, for a forbidden one: %d %s%n", wobble, 100.0 * read.values().stream().mapToInt(n -> n).sum() / Symbol.values().length / DRAWINGS, forbidden.get(),
+				read.entrySet().stream().sorted((x, y) -> y.getValue() - x.getValue()).limit(8).toList());
 		}
 	}
 

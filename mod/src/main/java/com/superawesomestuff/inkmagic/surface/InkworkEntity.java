@@ -1,6 +1,7 @@
 package com.superawesomestuff.inkmagic.surface;
 
 import com.mojang.serialization.Codec;
+import com.superawesomestuff.inkmagic.Rules;
 import com.superawesomestuff.inkmagic.copybook.Copybook;
 import com.superawesomestuff.inkmagic.copybook.Trials;
 import com.superawesomestuff.inkmagic.reading.Dot;
@@ -9,10 +10,12 @@ import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Ring;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,6 +60,9 @@ public class InkworkEntity extends Entity {
 	private static final EntityDataAccessor<Byte> FADED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Boolean> WAXED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BOOLEAN);
 
+	/** The drawings that could work, by who drew them, and when each last asked. In the order that they started. Only used on the server thread. */
+	static final Map<UUID, Map<InkworkEntity, Long>> WORKING = new HashMap<>();
+
 	private record Working(Inkwork inkwork, Spell spell) {
 	}
 
@@ -69,6 +75,8 @@ public class InkworkEntity extends Entity {
 	/** Not before this game time, however often the ring opens and closes meanwhile. */
 	private long nextCast;
 	private int casts;
+	/** Its scribe has been told that too many of their drawings are at work. */
+	private boolean refused;
 	/** The ink has changed since players were last sent it, and since it was last read. */
 	private boolean unsent = true, unread = true;
 
@@ -267,12 +275,18 @@ public class InkworkEntity extends Entity {
 			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && inkwork.unreadable())) {
 				player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
 			}
+			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && Forbidden.limits(player.level(), inkwork.hearts().stream().map(Inkwork.Sign::symbol).toList()))) {
+				player.sendOverlayMessage(Forbidden.refusal());
+			}
 			this.spells = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).map(inkwork -> new Working(inkwork, Spell.of(inkwork, inkwork.radius()))).toList();
 		}
 	}
 
 	private void work(ServerLevel level) {
-		List<Working> closed = this.spells.stream().filter(spell -> spell.inkwork.rings().stream().allMatch(ring -> this.isClosed(level, ring))).toList();
+		List<Working> closed = this.spells.stream().filter(spell -> spell.inkwork.rings().stream().allMatch(ring -> this.isClosed(level, ring)) && !Forbidden.refuses(level, spell.spell.hearts())).toList();
+		if (!this.takesATurn(level, !closed.isEmpty())) {
+			closed = List.of();
+		}
 		this.entityData.set(GLOW, closed.stream().mapToInt(spell -> spell.spell.colour()).filter(colour -> colour != 0).findFirst().orElse(0));
 		if (closed.isEmpty() || level.getGameTime() < this.nextCast) {
 			return;
@@ -298,6 +312,28 @@ public class InkworkEntity extends Entity {
 				this.keepOnly(dot -> spell.inkwork.rings().stream().allMatch(ring -> dot.distanceTo(ring.centre()) > ring.radius() * 1.2F));
 			}
 		}
+	}
+
+	/** Whether its scribe may have this one working too. The ones that started first go on, and the rest wait their turn. */
+	private boolean takesATurn(ServerLevel level, boolean closed) {
+		Map<InkworkEntity, Long> working = WORKING.computeIfAbsent(this.scribe, any -> new LinkedHashMap<>());
+		if (!closed) {
+			working.remove(this);
+			this.refused = false;
+			return false;
+		}
+		// Whatever stopped asking is gone, has another scribe now, or is too far away to work.
+		working.values().removeIf(asked -> level.getGameTime() - asked > TICKS_BETWEEN_CHECKS);
+		working.put(this, level.getGameTime());
+		if (working.keySet().stream().limit(level.getGameRules().get(Rules.WORKING_DRAWINGS)).anyMatch(first -> first == this)) {
+			this.refused = false;
+			return true;
+		}
+		if (!this.refused && this.scribe != null && level.getServer().getPlayerList().getPlayer(this.scribe) instanceof ServerPlayer player) {
+			player.sendOverlayMessage(Component.translatable("inkmagic.surface.too_many"));
+		}
+		this.refused = true;
+		return false;
 	}
 
 	/** A powered block under the gap carries the ring across it. */

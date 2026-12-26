@@ -11,7 +11,7 @@ The code is in `mod/src/main/java/com/superawesomestuff/inkmagic/reading/`. It's
 - **Nested rings.** A ring inside another, at least a quarter as wide, rounder than a square and with symbols of its own, adds them to the outer one's and waits for it to close. There can be up to four. They already work together, so a line between them is only a blot. Its marks point in or out from its own middle, and count for less the smaller it is.
 - **Hearts and marks.** Strokes inside the ring are grouped into symbols. A symbol centred within 0.4 ring radii of the middle is read as a *heart*, and any other as a *mark*.
 - **Direction.** Hearts are read at any rotation. A mark's direction is kept, and one that points at the heart is *reversed*.
-- **Blots.** Strokes that aren't clearly one symbol: a plain line, cross or circle, or ink that is too far from every symbol, nearly as close to a second one, or too much or too little for its size.
+- **Blots.** Strokes that aren't clearly one symbol: a plain line, cross or circle, or ink that is too far from every symbol, nearly as close to a second one, or too much or too little for its size. [Forbidden hearts](forbidden.md) have to be drawn more carefully than the others, so that no scribble or damaged symbol passes for one.
 - **Neatness.** The average of the ring's roundness and the symbols' clarity. A *blot* counts as a symbol with no clarity.
 
 The order and direction of strokes never matter. The symbols and their shapes are in `Symbol.java`.
@@ -22,4 +22,4 @@ A drawing with more than 64 strokes or 6,000 dots isn't read. A full drawing tak
 
 ## How well it reads
 
-`tools/reading/accuracy.sh` draws symbols badly with simulated wobble and prints how many are read correctly, how many become blots and how often a scribble passes for a symbol. Run it after changing a symbol or a limit. It hasn't been checked against drawings made by people.
+`tools/reading/accuracy.sh` draws symbols badly with simulated wobble and prints how many are read correctly, how many become blots, how often a damaged symbol passes for another, and how often a scribble passes for a symbol. Run it after changing a symbol or a limit. It hasn't been checked against drawings made by people.

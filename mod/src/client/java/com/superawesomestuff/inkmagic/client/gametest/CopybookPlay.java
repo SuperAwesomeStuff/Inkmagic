@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 
@@ -20,7 +21,13 @@ final class CopybookPlay {
 	}
 
 	static void play(ClientGameTestContext context, TestServerContext server, String where) {
-		server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(InkItems.COPYBOOK)));
+		server.runOnServer(s -> {
+			ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
+			ItemStack leaf = new ItemStack(InkItems.SCORCHED_LEAF);
+			player.setItemInHand(InteractionHand.MAIN_HAND, leaf);
+			leaf.use(player.level(), player, InteractionHand.MAIN_HAND);
+			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(InkItems.COPYBOOK));
+		});
 		context.waitTicks(5);
 		context.getInput().pressKey(options -> options.keyUse);
 		context.waitForScreen(CopybookScreen.class);
@@ -34,6 +41,9 @@ final class CopybookPlay {
 		context.getInput().resizeWindow(1280, 720);
 		context.waitTicks(3);
 
+		context.clickScreenButton("inkmagic.symbol.marrow");
+		context.waitTicks(3);
+		Pixels.shoot(context, "forbidden-" + where);
 		context.clickScreenButton("inkmagic.symbol.ember");
 		double[] sheet = context.computeOnClient(minecraft -> {
 			CopybookScreen screen = (CopybookScreen) minecraft.gui.screen();

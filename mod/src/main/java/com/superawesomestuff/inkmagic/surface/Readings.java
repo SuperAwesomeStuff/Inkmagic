@@ -26,6 +26,7 @@ final class Readings {
 	static void register() {
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> {
 			WAITING.clear();
+			InkworkEntity.WORKING.clear();
 			running = 0;
 		});
 	}

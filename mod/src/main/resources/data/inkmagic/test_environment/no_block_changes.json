@@ -1,0 +1,6 @@
+{
+	"type": "minecraft:game_rules",
+	"rules": {
+		"inkmagic:spells_change_blocks": false
+	}
+}

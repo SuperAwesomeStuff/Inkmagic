@@ -12,8 +12,10 @@ import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +44,7 @@ public class CopybookTests {
 	@GameTest
 	public void everyLeafTeachesSomethingNew(GameTestHelper helper) {
 		ServerPlayer player = player(helper);
-		int known = Copybook.foundBy(player).size(), missing = Symbol.values().length - known;
+		int known = Copybook.foundBy(player).size(), missing = Symbol.values().length - Forbidden.HEARTS.size() - known;
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(InkItems.LOOSE_LEAF, 16));
 		for (int i = 1; i <= missing; i++) {
 			read(player);
@@ -50,6 +52,12 @@ public class CopybookTests {
 		}
 		read(player);
 		helper.assertTrue(player.getMainHandItem().getCount() == 16 - missing, "A leaf with nothing new should stay");
+		helper.assertTrue(Collections.disjoint(Copybook.foundBy(player), Forbidden.HEARTS), "Ordinary leaves don't speak of forbidden magic");
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(InkItems.SCORCHED_LEAF, 16));
+		for (int i = 0; i < Forbidden.HEARTS.size(); i++) {
+			read(player);
+		}
+		helper.assertTrue(Copybook.foundBy(player).size() == Symbol.values().length, "Scorched ones teach all of it");
 		player.discard();
 		helper.succeed();
 	}

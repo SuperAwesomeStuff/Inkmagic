@@ -10,6 +10,7 @@ import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -54,9 +55,16 @@ public class CopybookScreen extends Screen {
 		this.sheet.place(sheetLeft, TOP, size);
 		this.sheetLeft = sheetLeft;
 		this.sheetSize = size;
+		int hearts = 0, marks = 0, forbidden = 0;
 		for (Symbol symbol : Symbol.values()) {
-			int column = symbol.kind == Symbol.Kind.HEART ? 0 : 1, row = symbol.ordinal() % 8;
-			this.addRenderableWidget(new Cell(symbol, left + column * (CELL + 2), TOP + row * (CELL + 2)));
+			if (!Forbidden.HEARTS.contains(symbol)) {
+				boolean heart = symbol.kind == Symbol.Kind.HEART;
+				this.addRenderableWidget(new Cell(symbol, left + (heart ? 0 : CELL + 2), TOP + (heart ? hearts++ : marks++) * (CELL + 2)));
+			} else if (this.found.contains(symbol)) {
+				// Not even a question mark before that: nobody speaks of these.
+				this.addRenderableWidget(new Cell(symbol, left + forbidden % 2 * (CELL + 2), TOP + (8 + forbidden / 2) * (CELL + 2) + 4));
+				forbidden++;
+			}
 		}
 		int below = TOP + size + 6, third = (size - 8) / 3;
 		this.addRenderableWidget(Button.builder(Component.translatable("inkmagic.page.undo"), button -> this.sheet.undo()).bounds(sheetLeft, below, third, 20).build());

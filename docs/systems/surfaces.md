@@ -14,6 +14,7 @@ Ink needs a whole side of a block with nothing solid against it. The line is sen
 
 - Closing the ring sets the spell off. It acts twice a second, out of the surface, and its lines glow in the colour of the *heart*.
 - Rubbing out part of the ring stops it, and drawing the part back starts it again.
+- A closed ring can stay dark when its scribe already has [as many drawings at work](server-rules.md) as the world allows.
 - **Redstone:** an open ring counts as closed while the block under the middle of its widest gap is powered.
 - The ink lasts for 1 to 10 minutes of work, longer for a neater drawing. Tarry changes that. Every time it acts costs the same, so switching it on and off saves nothing. It fades as it wears, and waiting doesn't wear it. New ink makes up only for its own share, so mending a gap doesn't renew the drawing.
 - **An empty ring** pops as soon as it's closed and takes the ink inside it along. Draw the ring last. A square or another rough shape doesn't count as an empty ring. If there is ink in the middle that can't be read as a heart, the ring does nothing and the game says so, so you can rub it out and try again.

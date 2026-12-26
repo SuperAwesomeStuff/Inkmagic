@@ -11,7 +11,7 @@ import java.util.Optional;
 public final class SymbolReader {
 	// The limits come from tools/reading/accuracy.sh: looser ones mostly let scribbles through.
 	/** Further than this from every symbol is a blot. */
-	private static final float WORST = 0.07F;
+	private static final float WORST = 0.07F, WORST_FORBIDDEN = 0.05F;
 	/** As close as a careful hand gets. */
 	private static final float BEST = 0.015F;
 	/** How far the amount of ink for its size may be from the symbol's, as a logarithm. */
@@ -131,7 +131,7 @@ public final class SymbolReader {
 		if (PLAIN.stream().anyMatch(shape -> drawn.distanceTo(shape) <= closest)) {
 			return Optional.empty();
 		}
-		if (distance > WORST || runnerUp - distance < LEAD || Math.abs(Math.log(ink(strokes) / best.ink)) > INK) {
+		if (distance > (best.symbol.forbidden ? WORST_FORBIDDEN : WORST) || runnerUp - distance < LEAD || Math.abs(Math.log(ink(strokes) / best.ink)) > INK) {
 			return Optional.empty();
 		}
 		return Optional.of(new Reading(best.symbol, best.turn, Math.clamp((WORST - distance) / (WORST - BEST), 0F, 1F)));

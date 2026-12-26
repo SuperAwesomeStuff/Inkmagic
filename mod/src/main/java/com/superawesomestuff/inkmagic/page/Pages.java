@@ -6,6 +6,7 @@ import com.superawesomestuff.inkmagic.copybook.Copybook;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.HashMap;
@@ -141,6 +142,10 @@ public final class Pages {
 	public static boolean explain(ServerPlayer player, List<Inkwork> inkworks) {
 		if (inkworks.stream().allMatch(Inkwork::unreadable)) {
 			player.sendOverlayMessage(Component.translatable(inkworks.isEmpty() ? "inkmagic.page.no_ring" : "inkmagic.unreadable"));
+			return false;
+		}
+		if (inkworks.stream().filter(inkwork -> !inkwork.unreadable()).allMatch(inkwork -> Forbidden.refuses(player.level(), inkwork.hearts().stream().map(Inkwork.Sign::symbol).toList()))) {
+			player.sendOverlayMessage(Forbidden.refusal());
 			return false;
 		}
 		return true;

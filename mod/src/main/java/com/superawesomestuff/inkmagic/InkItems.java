@@ -22,6 +22,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
@@ -47,7 +48,10 @@ public final class InkItems {
 	public static final Item PEN = register("pen", PenItem::new, new Item.Properties().stacksTo(1).component(INK, 0F));
 
 	public static final Item COPYBOOK = register("copybook", CopybookItem::new, new Item.Properties().stacksTo(1));
-	public static final Item LOOSE_LEAF = register("loose_leaf", LooseLeafItem::new, new Item.Properties().stacksTo(16));
+	public static final Item LOOSE_LEAF = register("loose_leaf", properties -> new LooseLeafItem(properties, false), new Item.Properties().stacksTo(16));
+
+	/** Teaches a forbidden heart. */
+	public static final Item SCORCHED_LEAF = register("scorched_leaf", properties -> new LooseLeafItem(properties, true), new Item.Properties().stacksTo(16).rarity(Rarity.RARE));
 
 	private InkItems() {
 	}
@@ -63,6 +67,7 @@ public final class InkItems {
 				out.accept(OAK_GALL);
 				out.accept(COPYBOOK);
 				out.accept(LOOSE_LEAF);
+				out.accept(SCORCHED_LEAF);
 			}).build());
 		LootTableEvents.MODIFY.register((key, table, source, registries) -> {
 			if (Blocks.OAK_LEAVES.getLootTable().filter(key::equals).isPresent() && source.isBuiltin()) {

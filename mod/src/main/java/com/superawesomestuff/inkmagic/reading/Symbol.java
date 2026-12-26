@@ -19,6 +19,8 @@ public enum Symbol {
 	VERDURE(Kind.HEART, "0,12 0,-2; 0,2 -4,-3 -10,-4 -9,2 -4,4 0,2; 0,-2 4,-7 10,-8 9,-2 4,0 0,-2"),
 	VOLT(Kind.HEART, "0,12 0,2 -7,-3 -7,-12; 0,2 7,-3 7,-12"),
 
+	MARROW(Kind.HEART, true, "-5,-12 5,-4 -5,4 5,12; 5,-12 -5,-4 5,4 -5,12"),
+
 	LANCE(Kind.MARK, "0,-12 0,10 7,10; 0,3 7,3"),
 	BLOOM(Kind.MARK, "0,10 0,-8; -8,-8 -7,-1 0,3 7,-1 8,-8"),
 	KNOT(Kind.MARK, "-10,10 10,7 -7,1 5,-4 -3,-8 0,-13"),
@@ -31,10 +33,17 @@ public enum Symbol {
 	public enum Kind { HEART, MARK }
 
 	public final Kind kind;
+	/** Read more strictly, so that no scribble or damaged symbol passes for it by accident. */
+	public final boolean forbidden;
 	public final List<Stroke> shape;
 
 	Symbol(Kind kind, String shape) {
+		this(kind, false, shape);
+	}
+
+	Symbol(Kind kind, boolean forbidden, String shape) {
 		this.kind = kind;
+		this.forbidden = forbidden;
 		List<Stroke> strokes = new ArrayList<>();
 		for (String line : shape.split(";")) {
 			List<Dot> dots = new ArrayList<>();
