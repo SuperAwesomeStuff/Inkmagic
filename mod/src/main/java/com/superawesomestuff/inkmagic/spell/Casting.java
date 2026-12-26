@@ -2,6 +2,7 @@ package com.superawesomestuff.inkmagic.spell;
 
 import com.superawesomestuff.inkmagic.copybook.Trials;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.surface.Surfaces;
 import com.superawesomestuff.inkmagic.threshold.Thresholds;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -182,23 +183,26 @@ public final class Casting {
 		Block solid = solid(spell);
 		boolean water = solid == Blocks.AIR && lattice != 0 && substances.contains(Substance.TIDE);
 		List<BlockPos> toFill = new ArrayList<>();
+		List<AABB> ink = water ? Surfaces.inkNear(level, reach.box()) : List.of();
 		int looked = 0;
 		for (BlockPos pos : inside(reach)) {
 			if (looked++ >= MOST_LOOKED_AT) {
 				break;
 			}
 			BlockState state = level.getBlockState(pos);
-			// A lattice or ice that covered its own drawing, or a spell that dug it up, would stop at once.
-			double out = Vec3.atCenterOf(pos).subtract(origin.at()).dot(origin.out());
-			if (!origin.held() && (out > 0 && out < 1 ? lattice > 0 || !state.getFluidState().isEmpty() : (lattice < 0 || knot < 0) && out < 0 && out > -1)) {
-				continue;
-			}
 			if (lattice > 0 && water) {
-				toFill.add(pos);
+				if (ink.stream().noneMatch(new AABB(pos)::intersects)) {
+					toFill.add(pos);
+				}
 				continue;
 			}
 			if (lattice < 0 && !soft && water && state.is(Blocks.WATER)) {
 				changes.turn(pos, Blocks.AIR.defaultBlockState());
+				continue;
+			}
+			// A lattice or ice that covered its own drawing, or a spell that dug it up, would stop at once.
+			double out = Vec3.atCenterOf(pos).subtract(origin.at()).dot(origin.out());
+			if (!origin.held() && (out > 0 && out < 1 ? lattice > 0 || !state.getFluidState().isEmpty() : (lattice < 0 || knot < 0) && out < 0 && out > -1)) {
 				continue;
 			}
 			if (lattice > 0) {
@@ -245,7 +249,8 @@ public final class Casting {
 
 	private static boolean holdsWater(ServerLevel level, BlockPos pos, Direction side) {
 		BlockState state = level.getBlockState(pos);
-		return state.isFaceSturdy(level, pos, side) || state.getFluidState().isSource() && state.getFluidState().is(FluidTags.WATER);
+		// A full block of snow is sturdy, but water washes it away.
+		return !state.canBeReplaced() && state.isFaceSturdy(level, pos, side) || state.getFluidState().isSource() && state.getFluidState().is(FluidTags.WATER);
 	}
 
 	/** Nearest first, so that a spell that runs out of changes leaves the far end undone. */

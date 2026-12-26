@@ -36,7 +36,7 @@ They shape every heart but a [Threshold](forbidden.md#threshold), which reads th
 | Hush | No harm, slowing, fire or breaking, and half the push | Up to a quarter more harm for each |
 | Lattice | Fills the reach with a solid: packed mud, packed ice, moss or light | Breaks that solid |
 
-A lattice of Tide alone, or with hearts that have no solid, fills with water whatever can hold it, such as a hole, a trough or a moat. Where the water would run out there is none, and none where it evaporates. Reversed, it drains water.
+A lattice of Tide alone, or with hearts that have no solid, fills holes with water. The walls and floor have to be whole blocks, with nothing else in the hole, and all of it has to be within the spell's reach. Where the water would run out there is none, and none where it evaporates or would cover a drawing. Reversed, it drains water.
 
 A lattice is built by the first heart in the table above that has a solid. The other hearts in the spell then work on it as they would on a block in the world: ember bakes packed mud into terracotta, and tide softens it into mud.
 
@@ -55,7 +55,7 @@ Pushes add up, to at most 3 blocks a tick, unless something was already faster. 
 
 ## What a spell may change
 
-Every block change goes through `BlockChanges`. It needs a caster, and refuses blocks that the caster couldn't change by hand, unbreakable blocks and blocks with contents. It asks through the event that claim mods listen for before a block breaks. It doesn't report blocks as broken afterwards, because other mods would answer with what the player's tool does. One casting looks at up to 4,000 blocks and tries to change up to 48, nearest first.
+Every block change goes through `BlockChanges`. It needs a caster, and refuses blocks that the caster couldn't change by hand, unbreakable blocks and blocks with contents. It asks through the event that claim mods listen for before a block breaks. It doesn't report blocks as broken afterwards, because other mods would answer with what the player's tool does. One casting looks at up to 4,000 blocks and tries to change up to 48, nearest first. Water fills from the bottom up instead, closed spaces under a hole included.
 
 ## Who a spell may touch
 

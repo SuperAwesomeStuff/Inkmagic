@@ -40,7 +40,7 @@
 	"inkmagic.symbol.ember": "Ember",
 	"inkmagic.symbol.ember.meaning": "Fire. It burns creatures, lights fires, melts ice and snow, and bakes mud and clay.",
 	"inkmagic.symbol.tide": "Tide",
-	"inkmagic.symbol.tide.meaning": "Water. It puts out fires, pushes, wets farmland and hardens lava. With a Lattice it fills whatever holds water.",
+	"inkmagic.symbol.tide.meaning": "Water. It puts out fires, pushes, wets farmland and hardens lava. With a Lattice it fills a hole with solid walls, if the spell reaches all of it.",
 	"inkmagic.symbol.loam": "Loam",
 	"inkmagic.symbol.loam.meaning": "Earth. It hurts and slows. With a reversed Knot it breaks blocks, and with a Lattice it builds them.",
 	"inkmagic.symbol.gale": "Gale",

@@ -12,6 +12,8 @@ import com.superawesomestuff.inkmagic.reading.Symbol;
 import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import com.superawesomestuff.inkmagic.surface.Surface;
+import com.superawesomestuff.inkmagic.surface.Surfaces;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -25,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.decoration.ItemFrame;
@@ -32,6 +35,7 @@ import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -119,8 +123,7 @@ public class SpellTests {
 
 	@GameTest(maxTicks = 60)
 	public void aLatticeOfTideFillsOnlyWhatHoldsWater(GameTestHelper helper) {
-		BlockPos.betweenClosed(2, 1, 2, 6, 3, 6).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
-		BlockPos.betweenClosed(3, 2, 3, 5, 3, 5).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+		basin(helper);
 		tide(helper, 1);
 		assertWater(helper, 18, "The hole should be full, and nothing above it");
 		tide(helper, -1);
@@ -134,9 +137,57 @@ public class SpellTests {
 		});
 	}
 
+	/** The basin's own rim, and a wall above it. */
+	@GameTest
+	public void aDrawingBesideAPoolFillsAndDrainsIt(GameTestHelper helper) {
+		basin(helper);
+		for (Vec3 at : new Vec3[] {new Vec3(2.5, 4, 4.5), new Vec3(3, 5.5, 4.5)}) {
+			Vec3 out = at.y == 4 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
+			tide(helper, 1, Symbol.BLOOM, 2, at, out, false);
+			assertWater(helper, 18, "The basin should be full from " + at);
+			tide(helper, -1, Symbol.BLOOM, 2, at, out, false);
+			assertWater(helper, 0, "The basin should be empty from " + at);
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void waterStaysOffDrawings(GameTestHelper helper) {
+		basin(helper);
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.snapTo(helper.absoluteVec(new Vec3(4.5, 2, 4.5)), 90, 0);
+		player.setItemInHand(InteractionHand.MAIN_HAND, SurfaceTests.pen());
+		Surfaces.draw(player, new Surface(helper.absolutePos(new BlockPos(2, 3, 4)), Direction.EAST), new Stroke(List.of(new Dot(0.3F, 0.3F), new Dot(0.7F, 0.7F))), false);
+		player.discard();
+		helper.assertTrue(SurfaceTests.drawings(helper).size() == 1, "The line should be drawn");
+		tide(helper, 1);
+		assertWater(helper, 9, "Only the half below the line should fill");
+		helper.succeed();
+	}
+
+	/** The spell only just reaches the edges of the basin, so the snow isn't something it could fill. */
+	@GameTest
+	public void snowDoesntHoldWater(GameTestHelper helper) {
+		basin(helper);
+		BlockPos.betweenClosed(2, 2, 3, 2, 3, 5).forEach(pos -> helper.setBlock(pos, Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, SnowLayerBlock.MAX_HEIGHT)));
+		tide(helper, 1, Symbol.KNOT, -0.6F, new Vec3(4.5, 4.6, 4.5), new Vec3(0, -1, 0), true);
+		assertWater(helper, 0, "Water would wash the wall away");
+		helper.succeed();
+	}
+
+	private static void basin(GameTestHelper helper) {
+		BlockPos.betweenClosed(2, 1, 2, 6, 3, 6).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+		BlockPos.betweenClosed(3, 2, 3, 5, 3, 5).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+	}
+
+	/** From a page held above the basin. */
 	private static void tide(GameTestHelper helper, float lattice) {
-		Casting.cast(new Spell(List.of(Symbol.TIDE), Map.of(Symbol.LATTICE, lattice, Symbol.KNOT, -2F), 2, 1, 60, 0, 0),
-			new Origin(helper.getLevel(), (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL), helper.absoluteVec(new Vec3(4.5, 5, 4.5)), new Vec3(0, -1, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), true));
+		tide(helper, lattice, Symbol.KNOT, -2, new Vec3(4.5, 5, 4.5), new Vec3(0, -1, 0), true);
+	}
+
+	private static void tide(GameTestHelper helper, float lattice, Symbol size, float amount, Vec3 at, Vec3 out, boolean held) {
+		Casting.cast(new Spell(List.of(Symbol.TIDE), Map.of(Symbol.LATTICE, lattice, size, amount), 2, 1, 60, 0, 0),
+			new Origin(helper.getLevel(), (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL), helper.absoluteVec(at), out, new Vec3(0, 0, 1), new Vec3(0, 0, 1).cross(out), held));
 	}
 
 	private static void assertWater(GameTestHelper helper, int blocks, String message) {
