@@ -27,6 +27,7 @@
 			"com.superawesomestuff.inkmagic.gametest.ReadingTests",
 			"com.superawesomestuff.inkmagic.gametest.SpellTests",
 			"com.superawesomestuff.inkmagic.gametest.PageTests",
+			"com.superawesomestuff.inkmagic.gametest.ThresholdTests",
 			"com.superawesomestuff.inkmagic.gametest.SurfaceTests",
 			"com.superawesomestuff.inkmagic.gametest.CharmTests",
 			"com.superawesomestuff.inkmagic.gametest.CopybookTests",

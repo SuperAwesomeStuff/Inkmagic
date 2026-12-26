@@ -13,6 +13,7 @@ import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Forbidden;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import com.superawesomestuff.inkmagic.threshold.Thresholds;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -79,6 +80,10 @@ public class InkworkEntity extends Entity {
 	private boolean refused;
 	/** Whether its scribe has just drawn, and wants to know what is wrong with it. */
 	private boolean asked;
+	/** Whether {@link #spells} is what the ink says now. */
+	private boolean understood;
+	/** The thresholds in it that wait, as far as the world knows. Null until it has been told. */
+	private @Nullable List<Thresholds.Ring> thresholds;
 	/** The ink has changed since players were last sent it, and since it was last read. */
 	private boolean unsent = true, unread = true;
 
@@ -232,6 +237,7 @@ public class InkworkEntity extends Entity {
 	private void setStrokes(List<Stroke> strokes) {
 		this.strokes = List.copyOf(strokes);
 		this.unsent = this.unread = true;
+		this.understood = false;
 		this.setPos(this.position());
 	}
 
@@ -252,7 +258,7 @@ public class InkworkEntity extends Entity {
 		if ((level.getGameTime() + this.getId()) % TICKS_BETWEEN_CHECKS == 0) {
 			this.weather(level);
 		}
-		if (this.strokes.isEmpty()) {
+		if (this.strokes.isEmpty() || Thresholds.isBurnt(level, this.getUUID())) {
 			this.discard();
 			return;
 		}
@@ -277,6 +283,7 @@ public class InkworkEntity extends Entity {
 		if (read == this.strokes) {
 			ServerPlayer player = this.asked && this.level() instanceof ServerLevel level && this.scribe != null ? level.getServer().getPlayerList().getPlayer(this.scribe) : null;
 			this.asked = false;
+			this.understood = true;
 			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && inkwork.unreadable())) {
 				player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
 			}
@@ -292,6 +299,13 @@ public class InkworkEntity extends Entity {
 		if (!this.takesATurn(level, !closed.isEmpty())) {
 			closed = List.of();
 		}
+		// While it's being read, it's still taken to say what it said before. Otherwise a ring would be forgotten each time it loads.
+		List<Thresholds.Ring> waiting = closed.stream().filter(spell -> this.scribe != null && Thresholds.leads(level, spell.inkwork))
+			.map(spell -> Thresholds.ring(this.getUUID(), this.scribe, spell.inkwork, this.surface.toWorld(spell.inkwork.ring().centre()), this.surface.out())).toList();
+		if (this.understood && !waiting.equals(this.thresholds)) {
+			this.thresholds = waiting;
+			Thresholds.open(level, this.getUUID(), waiting);
+		}
 		this.entityData.set(GLOW, closed.stream().mapToInt(spell -> spell.spell.colour()).filter(colour -> colour != 0).findFirst().orElse(0));
 		if (closed.isEmpty() || level.getGameTime() < this.nextCast) {
 			return;
@@ -299,14 +313,23 @@ public class InkworkEntity extends Entity {
 		this.nextCast = level.getGameTime() + TICKS_BETWEEN_CASTS;
 		for (Working spell : closed) {
 			Origin origin = this.origin(level, spell.inkwork.ring());
-			Casting.cast(spell.spell, origin, this.casts % CASTS_BETWEEN_SOUNDS == 0);
+			Casting.cast(spell.spell, origin, this.casts % CASTS_BETWEEN_SOUNDS == 0 && !Thresholds.onlyWaits(spell.spell.hearts()));
 			if (origin.caster() != null) {
 				Copybook.learnFrom(origin.caster(), spell.inkwork);
 				Trials.worked(origin.caster(), spell.inkwork, origin.at());
 			}
 		}
+		for (Thresholds.Ring ring : waiting) {
+			Origin origin = this.origin(level, closed.getFirst().inkwork.ring());
+			if (origin.caster() != null && !this.isRemoved()) {
+				Thresholds.work(ring, origin);
+			}
+		}
+		if (this.isRemoved()) {
+			return; // Someone went through, and it burnt.
+		}
 		this.casts++;
-		this.setWorn(this.worn + (float) closed.stream().mapToDouble(spell -> TICKS_BETWEEN_CASTS / (20 * spell.spell.seconds())).max().orElseThrow());
+		this.setWorn(this.worn + (float) closed.stream().filter(spell -> !Thresholds.onlyWaits(spell.spell.hearts())).mapToDouble(spell -> TICKS_BETWEEN_CASTS / (20 * spell.spell.seconds())).max().orElse(0));
 		if (this.worn >= 1) {
 			this.discard();
 			return;
@@ -365,6 +388,14 @@ public class InkworkEntity extends Entity {
 			if (level.isRainingAt(this.surface.under(drop).relative(this.surface.face()))) {
 				this.rub(this.surface, new Stroke(List.of(drop)), DROP);
 			}
+		}
+	}
+
+	@Override
+	public void onRemoval(RemovalReason reason) {
+		super.onRemoval(reason);
+		if (reason.shouldDestroy() && this.level() instanceof ServerLevel level) {
+			Thresholds.open(level, this.getUUID(), List.of());
 		}
 	}
 

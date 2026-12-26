@@ -23,6 +23,8 @@ Other hearts exist, and are [forbidden](forbidden.md).
 
 ## Marks
 
+They shape every heart but a [Threshold](forbidden.md#threshold), which reads them as an address.
+
 | Mark | Effect | *Reversed* |
 | --- | --- | --- |
 | Lance | A beam, up to 32 blocks | The beam pulls |

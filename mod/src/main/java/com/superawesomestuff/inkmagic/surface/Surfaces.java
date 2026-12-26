@@ -211,9 +211,9 @@ public final class Surfaces {
 		return level.getEntitiesOfClass(InkworkEntity.class, new AABB(surface.origin()).inflate(REACHING), inkwork -> inkwork.isAlive() && inkwork.surface().isLevelWith(surface));
 	}
 
-	/** The space that the ink of each drawing in or near this box takes up. */
+	/** The space in front of its blocks that the ink of each drawing in or near this box takes up. */
 	public static List<AABB> inkNear(ServerLevel level, AABB box) {
-		return level.getEntitiesOfClass(InkworkEntity.class, box.inflate(REACHING)).stream().map(InkworkEntity::getBoundingBox).toList();
+		return level.getEntitiesOfClass(InkworkEntity.class, box.inflate(REACHING)).stream().map(ink -> ink.getBoundingBox().move(ink.surface().out().scale(0.02))).toList();
 	}
 
 	private static Set<BlockPos> under(Surface surface, Stroke stroke) {

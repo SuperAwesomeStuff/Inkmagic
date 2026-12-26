@@ -17,11 +17,3 @@ The user handed design decisions for the first complete version to the agent bui
 How a drawing is read is [built](systems/reading.md).
 
 - Every drawing stores the version of the symbol set it was read with, so changing a symbol later doesn't change old drawings. The version is stored, but nothing uses it yet.
-
-## Forbidden magic
-
-**Decided:** one more [forbidden heart](systems/forbidden.md), after the same rules as the others.
-
-| Heart | Works on | Cost |
-| --- | --- | --- |
-| Threshold | Distance: joins two matching rings | Both rings burn away after use |

@@ -205,7 +205,7 @@ public class EchoTests {
 		player.snapTo(low.getX() + 0.5, low.getY() + 0.5 - player.getEyeHeight(), low.getZ() - 1.3, 0, 0);
 		player.setItemInHand(InteractionHand.MAIN_HAND, pen());
 		Surfaces.draw(player, new Surface(start, Direction.NORTH), new Stroke(List.of(new Dot(0.5F, 0.5F), new Dot(0.5F, 2.5F))), false);
-		helper.assertTrue(Surfaces.inkNear(level, new AABB(low)).size() == 1, "The line should be drawn");
+		helper.assertTrue(Surfaces.inkNear(level, new AABB(low)).stream().anyMatch(ink -> ink.intersects(new AABB(low))), "The line should be drawn");
 		cast(player, 60);
 		helper.assertTrue(level.getBlockState(low.north()).is(EchoBlock.ECHO), "The spell should reach the wall");
 		helper.assertTrue(level.getBlockState(low).isAir(), "There shouldn't be an echo over the line");

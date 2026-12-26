@@ -6,6 +6,7 @@ import com.superawesomestuff.inkmagic.echo.EchoBlock;
 import com.superawesomestuff.inkmagic.page.Pages;
 import com.superawesomestuff.inkmagic.spell.Push;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
+import com.superawesomestuff.inkmagic.threshold.Thresholds;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.resources.Identifier;
@@ -26,6 +27,7 @@ public class Inkmagic implements ModInitializer {
 		Pages.register();
 		Surfaces.register();
 		Charms.register();
+		Thresholds.register();
 		LOGGER.info("Inkmagic loaded");
 	}
 

@@ -469,7 +469,7 @@ public class SurfaceTests {
 	private static final Stroke LINE = new Stroke(List.of(new Dot(0.2F, 0.5F), new Dot(0.8F, 0.5F)));
 
 	/** A stone floor with a player in the middle who holds a full pen. */
-	private static ServerPlayer floor(GameTestHelper helper) {
+	static ServerPlayer floor(GameTestHelper helper) {
 		for (BlockPos pos : BlockPos.betweenClosed(1, 1, 1, 7, 1, 7)) {
 			helper.setBlock(pos, Blocks.STONE);
 		}
@@ -480,7 +480,7 @@ public class SurfaceTests {
 		return player;
 	}
 
-	private static ItemStack pen() {
+	static ItemStack pen() {
 		ItemStack pen = new ItemStack(InkItems.PEN);
 		pen.set(InkItems.INK, InkItems.FULL_PEN);
 		return pen;
@@ -491,7 +491,7 @@ public class SurfaceTests {
 		drawAll(helper, player, new BlockPos(4, 1, 4), strokes);
 	}
 
-	private static void drawAll(GameTestHelper helper, ServerPlayer player, BlockPos middle, List<Stroke> strokes) {
+	static void drawAll(GameTestHelper helper, ServerPlayer player, BlockPos middle, List<Stroke> strokes) {
 		Surface surface = new Surface(helper.absolutePos(middle), Direction.UP);
 		for (Stroke stroke : strokes) {
 			Surfaces.draw(player, surface, scaled(stroke, 1), false);
@@ -502,7 +502,7 @@ public class SurfaceTests {
 		return new Stroke(stroke.dots().stream().map(dot -> new Dot((dot.x() / 100 - 1) * radius + 0.5F, (dot.y() / 100 - 1) * radius + 0.5F)).toList());
 	}
 
-	private static List<InkworkEntity> drawings(GameTestHelper helper) {
+	static List<InkworkEntity> drawings(GameTestHelper helper) {
 		return helper.getLevel().getEntitiesOfClass(InkworkEntity.class, helper.getBounds());
 	}
 
@@ -512,15 +512,15 @@ public class SurfaceTests {
 	}
 
 	/** Drawings are read off the server thread, and tests run faster than real time, so how many ticks that takes varies. */
-	private static void whenWorking(GameTestHelper helper, InkworkEntity inkwork, Runnable then) {
+	static void whenWorking(GameTestHelper helper, InkworkEntity inkwork, Runnable then) {
 		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(isWorking(inkwork), "The spell should work")).thenExecute(then);
 	}
 
-	private static float worn(GameTestHelper helper, InkworkEntity inkwork) {
+	static float worn(GameTestHelper helper, InkworkEntity inkwork) {
 		return save(helper, inkwork).getFloatOr("worn", -1);
 	}
 
-	private static boolean isWorking(InkworkEntity inkwork) {
+	static boolean isWorking(InkworkEntity inkwork) {
 		return inkwork.glow() != 0;
 	}
 
