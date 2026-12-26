@@ -275,7 +275,7 @@ public class InkworkEntity extends Entity {
 			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && inkwork.unreadable())) {
 				player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
 			}
-			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && Forbidden.refuses(player.level(), inkwork.hearts().stream().map(Inkwork.Sign::symbol).toList()))) {
+			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && Forbidden.limits(player.level(), inkwork.hearts().stream().map(Inkwork.Sign::symbol).toList()))) {
 				player.sendOverlayMessage(Forbidden.refusal());
 			}
 			this.spells = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).map(inkwork -> new Working(inkwork, Spell.of(inkwork, inkwork.radius()))).toList();

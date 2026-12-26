@@ -39,7 +39,7 @@ public final class Casting {
 
 	public static void cast(Spell spell, Origin origin) {
 		cast(spell, origin, true);
-		if (origin.caster() != null && !Forbidden.allowed(spell, origin.level()).equals(spell)) {
+		if (origin.caster() != null && Forbidden.limits(origin.level(), spell.hearts())) {
 			origin.caster().sendOverlayMessage(Forbidden.refusal());
 		}
 	}

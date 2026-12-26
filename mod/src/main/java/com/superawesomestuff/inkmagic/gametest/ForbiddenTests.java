@@ -2,10 +2,15 @@ package com.superawesomestuff.inkmagic.gametest;
 
 import com.mojang.authlib.GameProfile;
 import com.superawesomestuff.inkmagic.InkItems;
+import com.superawesomestuff.inkmagic.copybook.Copybook;
+import com.superawesomestuff.inkmagic.reading.Inkwork;
+import com.superawesomestuff.inkmagic.reading.InkworkReader;
+import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
 import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -16,6 +21,8 @@ import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
@@ -69,6 +76,37 @@ public class ForbiddenTests {
 		pig.setHealth(1);
 		cast(helper, player, Symbol.MARROW, -1);
 		helper.assertTrue(!pig.isAlive() && player.getHealth() == 19.5F, "One health of the pig's should cost half of one, and the player has " + player.getHealth());
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest
+	public void harshMarrowKillsThroughArmourAndCostsWhatWasLost(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
+		pig.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 1000, 0));
+		cast(helper, player, Symbol.MARROW, -1);
+		helper.assertTrue(pig.getHealth() == 6 && player.getHealth() == 18, "The pig has " + pig.getHealth() + " left, and the player should have paid half of what it lost and not have " + player.getHealth());
+		for (int i = 0; i < 2; i++) {
+			pig.damageCooldownTime = 0;
+			cast(helper, player, Symbol.MARROW, -1);
+		}
+		helper.assertTrue(!pig.isAlive(), "The pig should be dead, not at " + pig.getHealth());
+		player.discard();
+		helper.succeed();
+	}
+
+	/** Several drawings that reach the same creature don't add up for ordinary hearts either. */
+	@GameTest
+	public void quickCastsWithMarrowDontAddUp(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		IronGolem golem = helper.spawnWithNoFreeWill(EntityTypes.IRON_GOLEM, new Vec3(4.5, 2, 4.5));
+		Spell spell = new Spell(List.of(Symbol.VOLT, Symbol.MARROW), Map.of(Symbol.HUSH, -1F), 1, 1, 60, 0, 0);
+		Origin hand = Origin.inHand(player), wall = new Origin(hand.level(), player, hand.at(), hand.out(), hand.right(), hand.down(), false);
+		Casting.cast(spell, wall);
+		float once = golem.getHealth(), paid = player.getHealth();
+		Casting.cast(spell, wall);
+		helper.assertTrue(once < golem.getMaxHealth() && golem.getHealth() == once && player.getHealth() == paid, "The second drawing took " + (once - golem.getHealth()) + " more for " + (paid - player.getHealth()));
 		player.discard();
 		helper.succeed();
 	}
@@ -155,6 +193,13 @@ public class ForbiddenTests {
 		helper.assertTrue(pig.getHealth() == 2 && player.getHealth() == 20, "Marrow should do nothing");
 		Casting.cast(new Spell(List.of(Symbol.EMBER, Symbol.MARROW), Map.of(), 1, 1, 60, 0, 0), Origin.inHand(player));
 		helper.assertTrue(pig.isOnFire() && pig.getHealth() <= 2, "The rest of a spell should still work");
+		List<Stroke> mixed = new ArrayList<>(Drawings.symbol(Symbol.EMBER, -0.35, 0, 0.25, 0));
+		mixed.addAll(Drawings.symbol(Symbol.MARROW, 0.35, 0, 0.25, 0));
+		mixed.addAll(Drawings.ring(0));
+		Inkwork inkwork = InkworkReader.read(mixed).getFirst();
+		helper.assertTrue(inkwork.hearts().size() == 2, "Both hearts should be read, not " + inkwork.hearts());
+		Copybook.learnFrom(player, inkwork);
+		helper.assertFalse(Copybook.foundBy(player).contains(Symbol.MARROW), "A heart that did nothing teaches nothing");
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(InkItems.SCORCHED_LEAF));
 		player.getMainHandItem().use(player.level(), player, InteractionHand.MAIN_HAND);
 		helper.assertTrue(player.getMainHandItem().is(InkItems.SCORCHED_LEAF), "A leaf that teaches nothing useful here should stay");

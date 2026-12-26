@@ -5,6 +5,7 @@ import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.Inkmagic;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -78,7 +79,8 @@ public final class Copybook {
 
 	/** The symbols of a spell that worked, whoever taught them. */
 	public static void learnFrom(ServerPlayer caster, Inkwork inkwork) {
-		learn(caster, Stream.concat(inkwork.hearts().stream(), inkwork.marks().stream()).map(Inkwork.Sign::symbol).toList());
+		learn(caster, Stream.concat(inkwork.hearts().stream(), inkwork.marks().stream()).map(Inkwork.Sign::symbol)
+			.filter(symbol -> !Forbidden.limits(caster.level(), List.of(symbol))).toList());
 		Trials.cast(caster, inkwork);
 	}
 

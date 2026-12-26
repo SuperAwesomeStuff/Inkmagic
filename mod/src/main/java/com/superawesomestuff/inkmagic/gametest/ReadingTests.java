@@ -26,7 +26,7 @@ public class ReadingTests {
 		for (Symbol symbol : Symbol.values()) {
 			if (symbol.kind == Symbol.Kind.HEART && !Forbidden.HEARTS.contains(symbol) && symbol.shape.size() > 1) {
 				for (int i = 0; i < 24 * symbol.shape.size(); i++) {
-					List<Stroke> strokes = new ArrayList<>(Drawings.symbol(symbol, 0, 0, 0.5, Math.TAU * i / 24));
+					List<Stroke> strokes = new ArrayList<>(Drawings.symbol(symbol, 0, 0, 0.5, Math.TAU * (i / symbol.shape.size()) / 24));
 					strokes.remove(i % symbol.shape.size());
 					strokes.addAll(Drawings.ring(0));
 					InkworkReader.read(strokes).forEach(inkwork -> inkwork.hearts().forEach(heart ->
