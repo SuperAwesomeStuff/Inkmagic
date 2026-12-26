@@ -20,14 +20,9 @@ How a drawing is read is [built](systems/reading.md).
 
 ## Forbidden magic
 
-**Decided:** three hearts work on what magic shouldn't touch. They are found only in dangerous places, always cost the caster something, and a game rule turns them off.
+**Decided:** two more [forbidden hearts](systems/forbidden.md), after the same rules as Marrow.
 
 | Heart | Works on | Cost |
 | --- | --- | --- |
-| Marrow | Living bodies: heals, or harms if reversed | The caster's own health |
 | Yore | The recent past: puts blocks back as they were | The caster's hunger, and it wears off |
 | Threshold | Distance: joins two matching rings | Both rings burn away after use |
-
-## Limits for servers
-
-**Decided:** a cap on working spells for each player. Game rules turn off block changes and forbidden magic.

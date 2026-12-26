@@ -30,7 +30,7 @@ Five advancements that each name an outcome and leave the method open. They give
 | --- | --- | --- |
 | First Ring | Cast a spell that has a heart | A leaf |
 | Steady Hand | Cast a spell with two marks or more, at least 80% neat | A leaf |
-| The Last Blow | Let a spell finish off a monster, also by the fire or the fall it caused | A leaf and a bottle of ink |
+| The Last Blow | Let a spell finish off a monster, or reach one that dies of fire, a fall or the like within 10 seconds | A leaf and a bottle of ink |
 | Borrowed Wings | Get pushed up by magic when you're 20 blocks above whatever is under you | A leaf |
 | Standing Order | Have a drawing at work on a block while you're 64 blocks away in the same world, close enough that it stays loaded | 2 leaves and 2 bottles of ink |
 

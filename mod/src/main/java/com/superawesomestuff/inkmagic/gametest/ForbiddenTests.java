@@ -1,0 +1,116 @@
+package com.superawesomestuff.inkmagic.gametest;
+
+import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Origin;
+import com.superawesomestuff.inkmagic.spell.Spell;
+import java.util.List;
+import java.util.Map;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
+
+/** Forbidden hearts, and the game rules. */
+public class ForbiddenTests {
+	@GameTest
+	public void marrowHealsWithTheCastersOwnHealth(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
+		Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(4.9, 2, 4.5));
+		pig.setHealth(2);
+		zombie.setHealth(5);
+		cast(helper, player, Symbol.MARROW, 0);
+		helper.assertTrue(pig.getHealth() == 7 && player.getHealth() == 15, "Five health should move from the player, now at " + player.getHealth() + ", to the pig, now at " + pig.getHealth());
+		helper.assertTrue(zombie.getHealth() == 5, "The dead have no life to mend");
+		cast(helper, player, Symbol.MARROW, 0);
+		helper.assertTrue(pig.getHealth() == 10 && player.getHealth() == 12, "The pig only takes what it's missing");
+		cast(helper, player, Symbol.MARROW, 0);
+		helper.assertTrue(player.getHealth() == 12, "A healthy pig costs nothing");
+		pig.setHealth(1);
+		player.setHealth(3);
+		cast(helper, player, Symbol.MARROW, 0);
+		helper.assertTrue(player.getHealth() == 1 && pig.getHealth() == 3, "It should stop before it kills its caster, not leave " + player.getHealth());
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest
+	public void harshMarrowWoundsForHalfThePrice(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
+		cast(helper, player, Symbol.MARROW, -1);
+		helper.assertTrue(pig.getHealth() == 5 && player.getHealth() == 17.5F, "The pig has " + pig.getHealth() + " left and the player " + player.getHealth());
+		player.discard();
+		helper.succeed();
+	}
+
+	/** A team without friendly fire is as safe from each other as players are without PvP. */
+	@GameTest
+	public void marrowHealsFriendsButNeverWoundsThem(GameTestHelper helper) {
+		ServerPlayer player = player(helper), friend = player(helper);
+		friend.snapTo(helper.absoluteVec(new Vec3(4.5, 2, 4.5)));
+		friend.setHealth(10);
+		Scoreboard scoreboard = helper.getLevel().getScoreboard();
+		PlayerTeam team = scoreboard.addPlayerTeam("inkmagic_marrow");
+		team.setAllowFriendlyFire(false);
+		scoreboard.addPlayerToTeam(player.getScoreboardName(), team);
+		scoreboard.addPlayerToTeam(friend.getScoreboardName(), team);
+		try {
+			cast(helper, player, Symbol.MARROW, 0);
+			helper.assertTrue(friend.getHealth() == 15, "A friend should be healed, not at " + friend.getHealth());
+			float before = player.getHealth();
+			cast(helper, player, Symbol.MARROW, -1);
+			helper.assertTrue(friend.getHealth() == 15 && player.getHealth() == before, "A friend shouldn't be wounded");
+		} finally {
+			scoreboard.removePlayerTeam(team);
+			player.discard();
+			friend.discard();
+		}
+		helper.succeed();
+	}
+
+	@GameTest(environment = "inkmagic:no_forbidden_magic")
+	public void aGameRuleTurnsForbiddenMagicOff(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
+		pig.setHealth(2);
+		cast(helper, player, Symbol.MARROW, 0);
+		helper.assertTrue(pig.getHealth() == 2 && player.getHealth() == 20, "Marrow should do nothing");
+		Casting.cast(new Spell(List.of(Symbol.EMBER, Symbol.MARROW), Map.of(), 1, 1, 60, 0, 0), Origin.inHand(player));
+		helper.assertTrue(pig.isOnFire() && pig.getHealth() <= 2, "The rest of a spell should still work");
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest(environment = "inkmagic:no_block_changes")
+	public void aGameRuleKeepsSpellsFromChangingBlocks(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		BlockPos water = new BlockPos(4, 2, 4);
+		helper.setBlock(water, Blocks.WATER);
+		cast(helper, player, Symbol.RIME, 0);
+		helper.assertBlockPresent(Blocks.WATER, water);
+		player.discard();
+		helper.succeed();
+	}
+
+	private static void cast(GameTestHelper helper, ServerPlayer player, Symbol heart, float hush) {
+		Casting.cast(new Spell(List.of(heart), hush == 0 ? Map.of() : Map.of(Symbol.HUSH, hush), 1, 1, 60, 0, 0), Origin.inHand(player));
+	}
+
+	/** Looks down at the middle of the floor, from two blocks away. */
+	private static ServerPlayer player(GameTestHelper helper) {
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.snapTo(helper.absoluteVec(new Vec3(4.5, 2, 3)), 0, 35);
+		return player;
+	}
+}

@@ -1,0 +1,6 @@
+{
+	"type": "minecraft:game_rules",
+	"rules": {
+		"inkmagic:max_working_drawings": 1
+	}
+}

@@ -88,5 +88,13 @@
 	"inkmagic.practice.advice.closed": "Good work. On a page this would cast at once.",
 	"inkmagic.practice.advice.open": "Good work. On a page the open ring would keep the spell for later.",
 	"inkmagic.practice.signs": "%1$s ×%3$s: %2$s%% clear",
-	"inkmagic.practice.reversed": "%s (at the heart)"
+	"inkmagic.practice.reversed": "%s (at the heart)",
+	"item.inkmagic.scorched_leaf": "Scorched Leaf",
+	"inkmagic.symbol.marrow": "Marrow",
+	"inkmagic.symbol.marrow.meaning": "Forbidden. Living bodies. It heals others with your own health, as much as they gain. With a Hush pointing at the heart it wounds them, for half as much of yours.",
+	"inkmagic.forbidden.refused": "Forbidden magic doesn't work in this world",
+	"inkmagic.surface.too_many": "Too many of your drawings are at work already",
+	"gamerule.inkmagic.spells_change_blocks": "Spells change blocks",
+	"gamerule.inkmagic.forbidden_magic": "Forbidden magic works",
+	"gamerule.inkmagic.max_working_drawings": "Most drawings at work for each player"
 }

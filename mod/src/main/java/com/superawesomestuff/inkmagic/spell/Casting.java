@@ -40,10 +40,14 @@ public final class Casting {
 	}
 
 	/** @param loud a spell that works for minutes would drown out and hide everything if each casting made a sound and a cloud */
-	public static void cast(Spell spell, Origin origin, boolean loud) {
+	public static void cast(Spell drawn, Origin origin, boolean loud) {
 		ServerLevel level = origin.level();
-		if (spell.hearts().isEmpty()) {
+		if (drawn.hearts().isEmpty()) {
 			pop(origin);
+			return;
+		}
+		Spell spell = Forbidden.allowed(drawn, origin, loud);
+		if (spell.hearts().isEmpty()) {
 			return;
 		}
 		// Weakest first: the pause after a hit remembers the last one, so ending on the hardest keeps quick casts from adding up.
@@ -58,6 +62,7 @@ public final class Casting {
 				touch(spell, substances, origin, reach, aim, entity, middle, soft);
 			}
 		}
+		Forbidden.work(spell, origin, reach);
 		changeBlocks(spell, substances, origin, reach, soft);
 		show(substances, origin, reach, spell.power(), loud);
 	}
@@ -75,7 +80,7 @@ public final class Casting {
 	/**
 	 * Not decorations, which fall off at the slightest push, and not players that the caster couldn't hit by hand.
 	 */
-	private static boolean canTouch(Origin origin, Entity entity) {
+	static boolean canTouch(Origin origin, Entity entity) {
 		if (!entity.isAlive() || entity.isSpectator() || entity instanceof BlockAttachedEntity || entity instanceof ArmorStand) {
 			return false;
 		}
@@ -218,7 +223,7 @@ public final class Casting {
 			case RIME -> Blocks.PACKED_ICE;
 			case VERDURE -> Blocks.MOSS_BLOCK;
 			case GLOW -> Blocks.LIGHT;
-			case EMBER, TIDE, GALE, VOLT -> Blocks.AIR;
+			case EMBER, TIDE, GALE, VOLT, MARROW -> Blocks.AIR;
 		};
 	}
 

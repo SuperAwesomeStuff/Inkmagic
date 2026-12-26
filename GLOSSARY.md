@@ -17,3 +17,5 @@ Until something is built, its rules are in the [design map](docs/design-map.md).
 - **Copybook:** the in-game book that shows [the symbols a player has found](docs/systems/copybook.md).
 - **Loose leaf:** an item that teaches one symbol its reader hasn't found.
 - **Trial:** one of five advancements that set a goal for magic and leave the method open.
+- **Forbidden heart:** a [heart](docs/systems/forbidden.md) that works on what magic shouldn't touch, and costs its caster more than ink.
+- **Scorched leaf:** an item that teaches a forbidden heart.

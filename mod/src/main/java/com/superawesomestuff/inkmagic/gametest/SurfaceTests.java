@@ -95,6 +95,26 @@ public class SurfaceTests {
 		});
 	}
 
+	@GameTest(maxTicks = 600, environment = "inkmagic:one_drawing")
+	public void onlySoManyDrawingsWorkForOnePlayer(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
+		InkworkEntity first = only(helper);
+		whenWorking(helper, first, () -> {
+			CompoundTag copy = save(helper, first);
+			copy.remove("UUID"); // Or the world takes it for the first one.
+			InkworkEntity second = load(helper, copy);
+			helper.runAfterDelay(60, () -> {
+				helper.assertTrue(isWorking(first) && !isWorking(second), "The second one should wait its turn");
+				first.discard();
+				whenWorking(helper, second, () -> {
+					player.discard();
+					helper.succeed();
+				});
+			});
+		});
+	}
+
 	@GameTest(maxTicks = 600)
 	public void inkGoesWithTheBlockUnderIt(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);

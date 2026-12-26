@@ -1,5 +1,6 @@
 package com.superawesomestuff.inkmagic.spell;
 
+import com.superawesomestuff.inkmagic.Rules;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
@@ -47,7 +48,7 @@ public final class BlockChanges {
 	boolean change(BlockPos pos, BlockState old, BooleanSupplier change) {
 		// Light has the hardness of bedrock, but players place and break it with nothing in the way.
 		boolean unbreakable = old.getDestroySpeed(this.level, pos) < 0 && !old.is(Blocks.LIGHT);
-		if (this.left <= 0 || this.caster == null || !this.level.isLoaded(pos) || unbreakable || old.hasBlockEntity()) {
+		if (this.left <= 0 || this.caster == null || !this.level.getGameRules().get(Rules.BLOCK_CHANGES) || !this.level.isLoaded(pos) || unbreakable || old.hasBlockEntity()) {
 			return false;
 		}
 		// Refusals count too, or a spell in a claim would ask thousands of times.

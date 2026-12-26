@@ -32,10 +32,13 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCon
 public final class Copybook {
 	/** Enough for a first spell: something that burns, something that pushes, and a way to aim and to spread both. */
 	private static final Set<Symbol> FIRST = Set.of(Symbol.EMBER, Symbol.GALE, Symbol.LANCE, Symbol.BLOOM);
-	private static final float LEAF_CHANCE = 0.3F;
+	private static final float LEAF_CHANCE = 0.3F, SCORCHED_CHANCE = 0.2F;
 	/** Places where someone could have left a page behind. */
 	private static final Set<String> OLD_CHESTS = Set.of("abandoned_mineshaft", "ancient_city", "desert_pyramid", "igloo_chest", "jungle_temple", "pillager_outpost", "shipwreck_supply",
 		"simple_dungeon", "stronghold_corridor", "stronghold_library", "underwater_ruin_big", "village/village_cartographer", "village/village_temple", "woodland_mansion");
+
+	/** Places that are hard to come back from. */
+	private static final Set<String> DEADLY_CHESTS = Set.of("ancient_city", "bastion_treasure", "end_city_treasure", "woodland_mansion");
 
 	/** By name, and without the ones this version doesn't have, so that no change to the symbols can empty a copybook. */
 	private static final Codec<Set<Symbol>> CODEC = Codec.STRING.listOf().xmap(
@@ -55,8 +58,14 @@ public final class Copybook {
 		LootTableEvents.MODIFY.register((key, table, source, registries) -> {
 			// Not only the built-in tables: vanilla's own experiments come as data packs that replace some of these.
 			String path = key.identifier().getPath();
-			if (path.startsWith("chests/") && OLD_CHESTS.contains(path.substring("chests/".length()))) {
-				table.withPool(LootPool.lootPool().add(LootItem.lootTableItem(InkItems.LOOSE_LEAF)).when(LootItemRandomChanceCondition.randomChance(LEAF_CHANCE)));
+			if (path.startsWith("chests/")) {
+				String chest = path.substring("chests/".length());
+				if (OLD_CHESTS.contains(chest)) {
+					table.withPool(LootPool.lootPool().add(LootItem.lootTableItem(InkItems.LOOSE_LEAF)).when(LootItemRandomChanceCondition.randomChance(LEAF_CHANCE)));
+				}
+				if (DEADLY_CHESTS.contains(chest)) {
+					table.withPool(LootPool.lootPool().add(LootItem.lootTableItem(InkItems.SCORCHED_LEAF)).when(LootItemRandomChanceCondition.randomChance(SCORCHED_CHANCE)));
+				}
 			}
 		});
 	}
