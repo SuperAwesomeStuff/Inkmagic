@@ -29,6 +29,8 @@ public final class InkworkReader {
 	public static final int MOST_STROKES_READ = 64, MOST_DOTS_READ = 6000;
 	/** Rings that don't touch are spells of their own. More than this many, and the smallest ones aren't read. */
 	private static final int MOST_RINGS = 4;
+	/** How many circles are tried as inner rings. A page of circles would take seconds otherwise. */
+	private static final int MOST_TRIES = 12;
 	/** A smaller ring than this inside another, in radii of the outer one, is part of a symbol. */
 	private static final float LEAST_INNER = 0.25F;
 	/** Dots further out than this, or that aren't numbers, come from a broken or hostile client. */
@@ -61,6 +63,9 @@ public final class InkworkReader {
 
 	private final Map<Question, Optional<SymbolReader.Reading>> readings = new HashMap<>();
 	private final Map<Pair, Float> apart = new HashMap<>();
+	/** Circles with no symbol in them, which aren't worth a second look from another ring around them. */
+	private final List<Stroke> empty = new ArrayList<>();
+	private int tries;
 
 	private InkworkReader() {
 	}
@@ -76,40 +81,52 @@ public final class InkworkReader {
 	}
 
 	private List<Inkwork> readAll(List<Stroke> strokes) {
-		List<Inkwork> inkworks = new ArrayList<>();
-		while (inkworks.size() < MOST_RINGS) {
-			Optional<RingFinder.Found> found = RingFinder.biggest(strokes);
+		List<RingFinder.Found> rings = new ArrayList<>();
+		List<Stroke> left = strokes;
+		while (rings.size() < MOST_RINGS) {
+			Optional<RingFinder.Found> found = RingFinder.biggest(left);
 			if (found.isEmpty()) {
 				break;
 			}
-			Part part = this.inside(found.get(), strokes, 1);
+			rings.add(found.get());
+			left = without(without(left, found.get().strokes()), within(found.get().ring(), left));
+		}
+		// Lines between rings come first, because one that runs far into a ring would look like something drawn in it.
+		List<Stroke> lines = strokes.stream().filter(stroke -> rings.stream().anyMatch(a -> rings.stream().anyMatch(b -> a.ring().isJoinedTo(b.ring(), stroke)))).toList();
+		left = without(strokes, lines);
+		List<Inkwork> inkworks = new ArrayList<>();
+		for (RingFinder.Found ring : rings) {
+			Part part = this.inside(ring, left, 1);
 			if (!part.inkwork.isRoughAndEmpty()) {
 				inkworks.add(part.inkwork);
 			}
-			strokes = without(strokes, part.strokes);
+			left = without(left, part.strokes);
 		}
-		return joined(inkworks, strokes);
+		return joined(inkworks, lines);
+	}
+
+	private static List<Stroke> within(Ring ring, List<Stroke> strokes) {
+		return strokes.stream().filter(stroke -> ring.centre().distanceTo(middle(List.of(stroke))) < ring.radius()).toList();
 	}
 
 	/** Everything a ring holds, with any rings in it. */
 	private Part inside(RingFinder.Found found, List<Stroke> strokes, int depth) {
 		Ring ring = found.ring();
-		List<Stroke> inside = without(strokes, found.strokes()).stream()
-			.filter(stroke -> ring.centre().distanceTo(middle(List.of(stroke))) < ring.radius())
-			.toList();
+		List<Stroke> inside = within(ring, without(strokes, found.strokes()));
 		List<Stroke> used = new ArrayList<>(found.strokes());
 		used.addAll(inside);
 		List<Inkwork> inner = new ArrayList<>();
 		// What may still hold a ring. The strokes of one that turns out to be a symbol are only read as that.
-		List<Stroke> left = inside;
-		while (depth < MOST_RINGS && inner.size() < MOST_RINGS) {
+		List<Stroke> left = without(inside, this.empty);
+		while (depth < MOST_RINGS && inner.size() < MOST_RINGS && this.tries++ < MOST_TRIES) {
 			Optional<RingFinder.Found> next = RingFinder.biggest(left);
 			if (next.isEmpty() || next.get().ring().radius() < LEAST_INNER * ring.radius()) {
 				break;
 			}
 			Part part = next.get().ring().isRound() ? this.inside(next.get(), left, depth + 1) : null;
 			if (part == null || part.inkwork.isEmpty()) {
-				left = without(left, next.get().strokes());
+				this.empty.addAll(next.get().strokes());
+				left = without(left, this.empty);
 			} else {
 				inner.add(part.inkwork);
 				left = without(left, part.strokes);

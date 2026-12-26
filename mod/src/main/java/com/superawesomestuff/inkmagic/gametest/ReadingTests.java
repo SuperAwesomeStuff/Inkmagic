@@ -180,13 +180,14 @@ public class ReadingTests {
 
 	@GameTest
 	public void ringsJoinAcrossAnyGap(GameTestHelper helper) {
-		for (int gap : new int[] {3, 10, 19, 21, 60}) {
+		for (int[] line : new int[][] {{3, 0, 0}, {10, 0, 0}, {19, 0, 0}, {21, 0, 0}, {60, 0, 0}, {5, 20, 2}, {5, 2, 20}, {10, 20, 0}, {60, -10, -10}}) {
+			int gap = line[0];
 			List<Stroke> strokes = new ArrayList<>(Drawings.spell(Symbol.EMBER));
 			for (Stroke stroke : Drawings.spell(Symbol.TIDE)) {
 				strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(200 + gap + dot.x(), dot.y())).toList()));
 			}
-			strokes.add(new Stroke(List.of(new Dot(200, 100), new Dot(200 + gap, 100))));
-			helper.assertTrue(InkworkReader.read(strokes).size() == 1, "A line should join rings " + gap + " apart");
+			strokes.add(new Stroke(List.of(new Dot(200 - line[1], 100), new Dot(200 + gap + line[2], 100))));
+			helper.assertTrue(InkworkReader.read(strokes).size() == 1, "A line should join rings " + gap + " apart when it overshoots by " + line[1] + " and " + line[2]);
 		}
 		helper.succeed();
 	}

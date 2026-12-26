@@ -17,6 +17,7 @@ class Accuracy {
 		load();
 		loadRing();
 		loadNested();
+		loadCircles();
 		plain();
 		alone();
 		for (double wobble : new double[] {0.5, 1.0, 1.6}) {
@@ -219,6 +220,24 @@ class Accuracy {
 			InkworkReader.read(strokes);
 		}
 		System.out.printf("four nested rings around dense strokes take %.0f ms%n", (System.nanoTime() - start) / 3e6);
+	}
+
+	/** A page of empty circles, each of which could have been a ring with something in it. */
+	static void loadCircles() {
+		Random random = new Random(5);
+		List<Stroke> strokes = new ArrayList<>();
+		for (int i = 0; i < 60; i++) {
+			List<Dot> ring = new ArrayList<>();
+			double far = i == 0 ? 0 : 40;
+			circle(ring, far * (random.nextDouble() - 0.5), far * (random.nextDouble() - 0.5), i == 0 ? 100 : 60 + 36 * random.nextDouble(), 1, random.nextDouble() * 6, Math.TAU * 1.02, 0, random);
+			strokes.add(new Stroke(ring));
+		}
+		InkworkReader.read(strokes);
+		long start = System.nanoTime();
+		for (int i = 0; i < 3; i++) {
+			InkworkReader.read(strokes);
+		}
+		System.out.printf("60 empty circles in each other take %.0f ms%n", (System.nanoTime() - start) / 3e6);
 	}
 
 	/** Short strokes that nearly chain into a ring, beside dense ones: the slowest known drawing for the ring finder. */

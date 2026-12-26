@@ -58,10 +58,11 @@ public class InkworkRenderer extends EntityRenderer<InkworkEntity, InkworkRender
 			int colour = strength << 24 | (state.glow == 0 ? darkened(INK, state.lightCoords) : ARGB.linearLerp(0.2F + 0.3F * breath, state.glow, 0xFFFFFF) & 0xFFFFFF);
 			out.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) -> ink(state.surface, state.strokes, at, colour, pose, vertices));
 			if (state.glow != 0) {
+				// Beside the ink and not under it, because the game may draw either first and light on top would wash out the colour.
 				int edge = state.glow, halo = Math.round(strength * (0.4F + 0.3F * breath)) << 24 | edge;
 				out.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vertices) -> {
-					strip(state.surface, state.strokes, at, HALO_HEIGHT, -HALO_WIDTH, edge, 0, halo, pose, vertices);
-					strip(state.surface, state.strokes, at, HALO_HEIGHT, 0, halo, HALO_WIDTH, edge, pose, vertices);
+					strip(state.surface, state.strokes, at, HALO_HEIGHT, -HALO_WIDTH, edge, -HALF_WIDTH, halo, pose, vertices);
+					strip(state.surface, state.strokes, at, HALO_HEIGHT, HALF_WIDTH, halo, HALO_WIDTH, edge, pose, vertices);
 				});
 			}
 		}

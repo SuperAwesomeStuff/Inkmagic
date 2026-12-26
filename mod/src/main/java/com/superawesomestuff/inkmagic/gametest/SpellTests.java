@@ -224,7 +224,7 @@ public class SpellTests {
 		helper.succeed();
 	}
 
-	/** With the area of both rings, and never with less than either alone. */
+	/** By as much as one ring with the area of both. */
 	@GameTest
 	public void joiningRingsMakesThemStronger(GameTestHelper helper) {
 		for (boolean empty : new boolean[] {true, false}) {

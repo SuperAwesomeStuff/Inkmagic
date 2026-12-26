@@ -12,8 +12,6 @@ import java.util.stream.Stream;
  * @param blots groups of strokes inside the rings that aren't clearly any symbol
  */
 public record Inkwork(Ring ring, List<Ring> others, float radius, List<Sign> hearts, List<Sign> marks, List<Dot> blots) {
-	private static final float MISS = 0.25F;
-
 	/**
 	 * A symbol where it was drawn.
 	 *
@@ -45,17 +43,9 @@ public record Inkwork(Ring ring, List<Ring> others, float radius, List<Sign> hea
 		return this.hearts.isEmpty() && this.marks.isEmpty();
 	}
 
-	/**
-	 * How far a line from outside ends from the nearest of its rings. It may stop just short, or overshoot into the ring. Further
-	 * off than that is infinitely far.
-	 */
+	/** From the edge of the nearest of its rings that a line could be drawn to, or infinitely far. */
 	float distanceTo(Dot end) {
-		float nearest = Float.POSITIVE_INFINITY;
-		for (Ring ring : this.rings()) {
-			float off = Math.abs(ring.centre().distanceTo(end) - ring.radius());
-			nearest = off <= MISS * ring.radius() ? Math.min(nearest, off) : nearest;
-		}
-		return nearest;
+		return (float) this.rings().stream().mapToDouble(ring -> ring.isNear(end) ? ring.distanceTo(end) : Float.POSITIVE_INFINITY).min().orElseThrow();
 	}
 
 	public List<Ring> rings() {
