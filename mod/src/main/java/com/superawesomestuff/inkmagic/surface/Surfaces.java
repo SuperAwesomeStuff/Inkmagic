@@ -70,6 +70,7 @@ public final class Surfaces {
 	}
 
 	public static void register() {
+		Readings.register();
 		PayloadTypeRegistry.serverboundPlay().register(PenStroke.TYPE, PenStroke.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ShowInkwork.TYPE, ShowInkwork.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(PenStroke.TYPE, (packet, context) -> {
@@ -92,11 +93,11 @@ public final class Surfaces {
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> player.getItemInHand(hand).is(Items.HONEYCOMB) ? wax(player, level, player.getItemInHand(hand), hit) : InteractionResult.PASS);
 	}
 
-	/** Every dot costs the server time, whether it's accepted or not. */
+	/** Every dot costs the server time, whether it's accepted or not, and so do the ones that are filled in. */
 	private static boolean hasTime(ServerPlayer player, Stroke stroke) {
 		long second = player.level().getGameTime() / 20;
 		Handled before = HANDLED.get(player);
-		int dots = stroke.dots().size() + (before != null && before.second == second ? before.dots : 0);
+		int dots = stroke.dots().size() + (int) Math.min(stroke.length() / FILLED, MOST_DOTS_A_SECOND) + (before != null && before.second == second ? before.dots : 0);
 		HANDLED.put(player, new Handled(second, dots));
 		return dots <= MOST_DOTS_A_SECOND;
 	}
@@ -123,7 +124,7 @@ public final class Surfaces {
 	 * @param continues whether it's more of the line that ended where this one starts
 	 */
 	public static void draw(ServerPlayer player, Surface surface, Stroke drawn, boolean continues) {
-		if (!holdsPen(player) || drawn.dots().size() < 2) {
+		if (!holdsPen(player) || drawn.length() == 0) {
 			return;
 		}
 		ServerLevel level = player.level();
@@ -138,6 +139,10 @@ public final class Surfaces {
 			return;
 		}
 		List<InkworkEntity> nearby = near(level, surface), joined = nearby.stream().filter(inkwork -> inkwork.isNear(surface, stroke, NEAR)).toList();
+		if (!joined.stream().allMatch(inkwork -> inkwork.reaches(surface, stroke))) {
+			player.sendOverlayMessage(Component.translatable("inkmagic.surface.far"));
+			return;
+		}
 		AABB around = new AABB(surface.origin()).inflate(AROUND);
 		if (joined.isEmpty() && nearby.stream().filter(inkwork -> inkwork.getBoundingBox().intersects(around)).count() >= MOST_NEARBY
 			|| !InkworkEntity.canHold(joined, surface, stroke)) {

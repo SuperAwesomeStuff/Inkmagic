@@ -27,6 +27,8 @@ public final class InkworkReader {
 	public static final int MOST_STROKES_READ = 64, MOST_DOTS_READ = 6000;
 	/** Rings that don't touch are spells of their own. More than this many, and the smallest ones aren't read. */
 	private static final int MOST_RINGS = 4;
+	/** A ring with no symbol in it has to be this round. Loam starts with a square, which is at 0. */
+	private static final float EMPTY_ROUNDNESS = 0.35F;
 	/** Dots further out than this, or that aren't numbers, come from a broken or hostile client. */
 	private static final float FURTHEST = 100_000;
 
@@ -73,7 +75,9 @@ public final class InkworkReader {
 				}
 				blots.addAll(group.division.blots);
 			}
-			inkworks.add(new Inkwork(found.ring(), List.copyOf(hearts), List.copyOf(marks), List.copyOf(blots)));
+			if (!hearts.isEmpty() || !marks.isEmpty() || found.ring().roundness() >= EMPTY_ROUNDNESS) {
+				inkworks.add(new Inkwork(found.ring(), List.copyOf(hearts), List.copyOf(marks), List.copyOf(blots)));
+			}
 			strokes = strokes.stream().filter(stroke -> !found.strokes().contains(stroke) && !inside.contains(stroke)).toList();
 		}
 		return List.copyOf(inkworks);

@@ -79,7 +79,7 @@ enum Substance {
 	LOAM(Symbol.LOAM, 0xB98A56, ParticleTypes.DUST_PLUME, SoundEvents.BRUSH_GRAVEL_COMPLETED, 0.4F, 1.5F) {
 		@Override
 		void touch(Entity entity, float power, boolean soft) {
-			if (entity instanceof LivingEntity living) {
+			if (!soft && entity instanceof LivingEntity living) {
 				living.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 1));
 			}
 		}

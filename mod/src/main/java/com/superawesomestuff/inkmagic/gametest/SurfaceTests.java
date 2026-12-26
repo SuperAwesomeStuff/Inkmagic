@@ -62,13 +62,12 @@ public class SurfaceTests {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(maxTicks = 600)
 	public void aClosedRingWorksUntilItsBroken(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.spell(Symbol.GALE, out(Symbol.LOFT)));
-		helper.runAfterDelay(20, () -> {
-			InkworkEntity inkwork = only(helper);
-			helper.assertTrue(isWorking(inkwork), "A closed ring should work");
+		InkworkEntity inkwork = only(helper);
+		whenWorking(helper, inkwork, () -> {
 			Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
 			helper.runAfterDelay(15, () -> {
 				helper.assertTrue(pig.getY() > helper.absoluteVec(new Vec3(0, 2.2, 0)).y, "The pig should be lifted off the floor, not at " + pig.getY());
@@ -82,7 +81,7 @@ public class SurfaceTests {
 		});
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(maxTicks = 600)
 	public void inkGoesWithTheBlockUnderIt(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
@@ -117,7 +116,7 @@ public class SurfaceTests {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(maxTicks = 600)
 	public void powerUnderTheGapClosesTheRing(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		List<Stroke> open = new ArrayList<>(Drawings.spell(Symbol.GLOW));
@@ -128,8 +127,7 @@ public class SurfaceTests {
 			helper.assertTrue(!isWorking(inkwork), "An open ring should wait");
 			// The gap is on the right, just before the start of the ring.
 			helper.setBlock(new BlockPos(5, 0, 4), Blocks.REDSTONE_BLOCK);
-			helper.runAfterDelay(3, () -> {
-				helper.assertTrue(isWorking(inkwork), "Power under the gap should close it");
+			whenWorking(helper, inkwork, () -> {
 				helper.setBlock(new BlockPos(5, 0, 4), Blocks.AIR);
 				helper.runAfterDelay(3, () -> {
 					helper.assertTrue(!isWorking(inkwork), "Without power it should stop");
@@ -140,7 +138,7 @@ public class SurfaceTests {
 		});
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(maxTicks = 600)
 	public void waterWashesInkAwayUnlessItsWaxed(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
@@ -172,7 +170,7 @@ public class SurfaceTests {
 		});
 	}
 
-	@GameTest(maxTicks = 60)
+	@GameTest(maxTicks = 600)
 	public void aLineBetweenDrawingsJoinsThem(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		Surface left = at(helper, 2, 4), right = at(helper, 6, 4);
@@ -196,7 +194,7 @@ public class SurfaceTests {
 	}
 
 	/** Ink wears out only while it works, survives a save, and a little fresh ink doesn't renew all of it. */
-	@GameTest(maxTicks = 100)
+	@GameTest(maxTicks = 600)
 	public void wornInkStaysWornAndRunsOut(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
@@ -213,28 +211,26 @@ public class SurfaceTests {
 		loaded.discard();
 		saved.putFloat("worn", 0.9999F);
 		InkworkEntity last = load(helper, saved);
-		helper.runAfterDelay(40, () -> {
+		helper.succeedWhen(() -> {
 			helper.assertTrue(last.isRemoved(), "Worn ink should be gone");
 			player.discard();
-			helper.succeed();
 		});
 	}
 
-	@GameTest(maxTicks = 60)
+	@GameTest(maxTicks = 600)
 	public void anEmptyRingTakesOnlyItsOwnInk(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		Surfaces.draw(player, at(helper, 4, 4), new Stroke(List.of(new Dot(-1.8F, 0.5F), new Dot(-1, 0.5F))), false);
 		drawAll(helper, player, Drawings.ring(0));
 		InkworkEntity inkwork = only(helper);
-		helper.runAfterDelay(20, () -> {
+		helper.succeedWhen(() -> {
 			helper.assertTrue(inkwork.isAlive() && inkwork.strokes().size() == 1, "Only the line outside should be left, not " + inkwork.strokes().size() + " strokes");
 			player.discard();
-			helper.succeed();
 		});
 	}
 
 	/** Pets and villagers mustn't die to a spell that nobody answers for. */
-	@GameTest(maxTicks = 300)
+	@GameTest(maxTicks = 600)
 	public void withoutItsScribeASpellHarmsNothing(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.spell(Symbol.RIME));
@@ -243,15 +239,15 @@ public class SurfaceTests {
 		saved.store("scribe", UUIDUtil.CODEC, UUID.randomUUID());
 		InkworkEntity inkwork = load(helper, saved);
 		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
-		helper.runAfterDelay(200, () -> {
+		whenWorking(helper, inkwork, () -> helper.runAfterDelay(200, () -> {
 			helper.assertTrue(isWorking(inkwork), "It should still work");
 			helper.assertTrue(pig.getHealth() == pig.getMaxHealth() && pig.getTicksFrozen() == 0, "The pig should be fine, not at " + pig.getHealth());
 			player.discard();
 			helper.succeed();
-		});
+		}));
 	}
 
-	@GameTest(maxTicks = 60)
+	@GameTest(maxTicks = 600)
 	public void claimsKeepOthersPensOut(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
@@ -272,7 +268,7 @@ public class SurfaceTests {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 200)
+	@GameTest(maxTicks = 600)
 	public void pulsingARingDoesntSaveInk(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		List<Stroke> open = new ArrayList<>(Drawings.spell(Symbol.GLOW));
@@ -280,20 +276,49 @@ public class SurfaceTests {
 		drawAll(helper, player, open);
 		InkworkEntity inkwork = only(helper);
 		BlockPos power = new BlockPos(5, 0, 4);
-		for (int i = 0; i < 100; i++) {
-			boolean on = i % 2 == 0;
-			helper.runAfterDelay(20 + i, () -> helper.setBlock(power, on ? Blocks.REDSTONE_BLOCK : Blocks.AIR));
-		}
-		helper.runAfterDelay(121, () -> {
-			// 100 ticks are at most 10 or 11 castings, and each wears 10 ticks of a spell that lasts 10 minutes at most.
-			float worn = save(helper, inkwork).getFloatOr("worn", 0), casting = 10F / (20 * 600);
-			helper.assertTrue(worn >= 8 * casting && worn < 20 * casting, "Pulsing should wear as much as staying on, not " + worn / casting + " castings");
-			player.discard();
-			helper.succeed();
+		helper.setBlock(power, Blocks.REDSTONE_BLOCK);
+		whenWorking(helper, inkwork, () -> {
+			float before = worn(helper, inkwork);
+			for (int i = 0; i < 100; i++) {
+				boolean on = i % 2 == 0;
+				helper.runAfterDelay(1 + i, () -> helper.setBlock(power, on ? Blocks.AIR : Blocks.REDSTONE_BLOCK));
+			}
+			helper.runAfterDelay(101, () -> {
+				// 100 ticks are about 10 castings, and each wears 10 ticks of a spell that lasts 10 minutes at most.
+				float castings = (worn(helper, inkwork) - before) * 20 * 600 / 10;
+				helper.assertTrue(castings >= 8 && castings < 20, "Pulsing should wear as much as staying on, not " + castings + " castings");
+				player.discard();
+				helper.succeed();
+			});
 		});
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest
+	public void freshInkDoesntRenewWornInk(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
+		CompoundTag saved = save(helper, only(helper));
+		saved.putFloat("worn", 0.9F);
+		for (boolean wornFirst : new boolean[] {true, false}) {
+			drawings(helper).forEach(InkworkEntity::discard);
+			Surface side = at(helper, 6, 4);
+			Stroke dash = new Stroke(List.of(new Dot(0.7F, 0.5F), new Dot(0.8F, 0.5F)));
+			if (wornFirst) {
+				load(helper, saved.copy());
+			}
+			Surfaces.draw(player, side, dash, false);
+			if (!wornFirst) {
+				load(helper, saved.copy());
+			}
+			helper.assertTrue(drawings(helper).size() == 2, "The dash should be apart, not among " + drawings(helper).size());
+			Surfaces.draw(player, side, new Stroke(List.of(new Dot(-0.4F, 0.5F), new Dot(0.7F, 0.5F))), false);
+			helper.assertTrue(only(helper).faded() > 0.6F, "A little fresh ink should renew only a little, not down to " + only(helper).faded());
+		}
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 600)
 	public void aDrawingDoesntHoldDownPlates(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.ring(0.6));
@@ -324,17 +349,17 @@ public class SurfaceTests {
 		helper.succeed();
 	}
 
-	@GameTest(maxTicks = 100)
+	@GameTest(maxTicks = 600)
 	public void aLatticeLeavesItsOwnDrawingOpen(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.spell(Symbol.RIME, out(Symbol.LATTICE)));
 		InkworkEntity inkwork = only(helper);
-		helper.runAfterDelay(60, () -> {
+		whenWorking(helper, inkwork, () -> helper.runAfterDelay(50, () -> {
 			helper.assertTrue(isWorking(inkwork), "The lattice shouldn't cover its own ink");
 			helper.assertBlockPresent(Blocks.PACKED_ICE, new BlockPos(4, 3, 4));
 			player.discard();
 			helper.succeed();
-		});
+		}));
 	}
 
 	private static Surface at(GameTestHelper helper, int x, int z) {
@@ -391,6 +416,15 @@ public class SurfaceTests {
 	private static InkworkEntity only(GameTestHelper helper) {
 		helper.assertTrue(drawings(helper).size() == 1, "There should be one drawing, not " + drawings(helper).size());
 		return drawings(helper).getFirst();
+	}
+
+	/** Drawings are read off the server thread, and tests run faster than real time, so how many ticks that takes varies. */
+	private static void whenWorking(GameTestHelper helper, InkworkEntity inkwork, Runnable then) {
+		helper.startSequence().thenWaitUntil(() -> helper.assertTrue(isWorking(inkwork), "The spell should work")).thenExecute(then);
+	}
+
+	private static float worn(GameTestHelper helper, InkworkEntity inkwork) {
+		return save(helper, inkwork).getFloatOr("worn", -1);
 	}
 
 	private static boolean isWorking(InkworkEntity inkwork) {

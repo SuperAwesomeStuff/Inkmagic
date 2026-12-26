@@ -29,7 +29,7 @@ A *heart* sets what the magic does to whatever it reaches. Two or more hearts in
 | Vane | Aims the spell the way it points | The same, since it already points |
 | Loft | Lifts | Presses down |
 | Tarry | Twice as long, 15% weaker | Half as long, stronger |
-| Hush | No harm, fire or breaking, and half the push | Up to a quarter more harm for each |
+| Hush | No harm, slowing, fire or breaking, and half the push | Up to a quarter more harm for each |
 | Lattice | Fills the reach with a solid: packed mud, packed ice, moss or light | Breaks that solid |
 
 Several of the same mark add up, to at most six.

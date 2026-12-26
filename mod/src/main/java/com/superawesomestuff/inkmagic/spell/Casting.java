@@ -136,9 +136,9 @@ public final class Casting {
 				return;
 			}
 			BlockState state = level.getBlockState(pos);
-			// A lattice that covered its own drawing, or a spell that dug it up, would stop at once.
+			// A lattice or ice that covered its own drawing, or a spell that dug it up, would stop at once.
 			double out = Vec3.atCenterOf(pos).subtract(origin.at()).dot(origin.out());
-			if (!origin.held() && (lattice > 0 ? out > 0 && out < 1 : (lattice < 0 || knot < 0) && out < 0 && out > -1)) {
+			if (!origin.held() && (out > 0 && out < 1 ? lattice > 0 || !state.getFluidState().isEmpty() : (lattice < 0 || knot < 0) && out < 0 && out > -1)) {
 				continue;
 			}
 			if (lattice > 0) {

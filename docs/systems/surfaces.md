@@ -16,7 +16,7 @@ Ink needs a whole side of a block with nothing solid against it. The line is sen
 - Rubbing out part of the ring stops it, and drawing the part back starts it again.
 - **Redstone:** an open ring counts as closed while the block under the middle of its widest gap is powered.
 - The ink lasts for 1 to 10 minutes of work, longer for a neater drawing. Tarry changes that. Every time it acts costs the same, so switching it on and off saves nothing. It fades as it wears, and waiting doesn't wear it. New ink makes up only for its own share, so mending a gap doesn't renew the drawing.
-- **An empty ring** pops as soon as it's closed and takes the ink inside it along. Draw the ring last.
+- **An empty ring** pops as soon as it's closed and takes the ink inside it along. Draw the ring last. A square or another rough shape doesn't count as an empty ring.
 - Whoever drew the last line is the caster, with their protections and PvP rules. While they are offline or in another dimension, the spell only moves and lights things: it changes no blocks and does no harm. It then moves other players only if PvP is on.
 - A lattice leaves the space right in front of its drawing free, and a spell doesn't dig up the wall it's on.
 - Unlike a page in the hand, a spell on a block can hit its own caster.
@@ -31,4 +31,4 @@ Every second a drawing loses the ink on blocks that are gone or covered, and the
 
 ## How it's kept
 
-One entity holds all the ink of a drawing, saved with its symbol-set version. It reads the drawing off the server's main thread, at most two drawings at a time. The server handles up to 3,000 dots a second from each player. Players near it are sent the lines when they come close and when the ink changes.
+One entity holds all the ink of a drawing, saved with its symbol-set version. It reads the drawing off the server's main thread, at most two drawings at a time, in the order they changed. The server handles up to 3,000 dots a second from each player. Players near it are sent the lines when they come close and when the ink changes.

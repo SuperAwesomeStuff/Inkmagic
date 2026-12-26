@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -93,7 +94,9 @@ public final class BlockPen {
 		}
 		if (mode != null) {
 			HitResult hit = minecraft.player.pick(minecraft.player.blockInteractionRange(), minecraft.getDeltaTracker().getGameTimeDeltaPartialTick(true), false);
-			if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK && Surfaces.holdsInk(minecraft.level, block.getBlockPos(), block.getDirection())) {
+			// The attack button is for the creature in front, and a new line doesn't start behind one.
+			boolean creature = minecraft.hitResult instanceof EntityHitResult && (mode == Mode.RUB || surface == null);
+			if (!creature && hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK && Surfaces.holdsInk(minecraft.level, block.getBlockPos(), block.getDirection())) {
 				touch(minecraft, new Surface(block.getBlockPos(), block.getDirection()), hit.getLocation());
 			} else {
 				leave();

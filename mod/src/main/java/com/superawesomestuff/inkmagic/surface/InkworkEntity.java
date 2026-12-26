@@ -1,7 +1,6 @@
 package com.superawesomestuff.inkmagic.surface;
 
 import com.mojang.serialization.Codec;
-import com.superawesomestuff.inkmagic.Inkmagic;
 import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
@@ -16,8 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -49,9 +46,6 @@ public class InkworkEntity extends Entity {
 	/** From the block it was started on, in blocks. Big enough for a ring with a radius of 3. */
 	private static final float FURTHEST = 7;
 	private static final int TICKS_BETWEEN_CASTS = 10, CASTS_BETWEEN_SOUNDS = 6, TICKS_BETWEEN_CHECKS = 20;
-	/** Of all drawings together, because they share their threads with the rest of the game. */
-	private static final int MOST_READINGS = 2;
-	private static final AtomicInteger READINGS = new AtomicInteger();
 	/** How often rain takes a drop's width of ink, for each check, and how wide that is in blocks. */
 	private static final float RAIN = 0.25F, DROP = 0.12F;
 	/** Pieces of one line start this close to where the last one ended, in blocks. */
@@ -74,7 +68,6 @@ public class InkworkEntity extends Entity {
 	private int casts;
 	/** The ink has changed since players were last sent it, and since it was last read. */
 	private boolean unsent = true, unread = true;
-	private boolean reading;
 
 	public InkworkEntity(EntityType<? extends InkworkEntity> type, Level level) {
 		super(type, level);
@@ -128,6 +121,11 @@ public class InkworkEntity extends Entity {
 		return stroke.dots().stream().anyMatch(dot -> box.contains(surface.toWorld(dot))) || box.intersects(box(surface, List.of(stroke)));
 	}
 
+	/** Whether a line stays close enough to where the drawing started. */
+	boolean reaches(Surface surface, Stroke stroke) {
+		return moved(stroke, surface, this.surface).dots().stream().allMatch(dot -> Math.abs(dot.x()) < FURTHEST && Math.abs(dot.y()) < FURTHEST);
+	}
+
 	/** Whether these drawings and a line fit in one. */
 	static boolean canHold(List<InkworkEntity> joined, Surface surface, Stroke stroke) {
 		Surface into = joined.isEmpty() ? surface : joined.getFirst().surface;
@@ -161,7 +159,7 @@ public class InkworkEntity extends Entity {
 			strokes.add(here);
 		}
 		// Fresh ink only makes up for its own share, so mending a small gap doesn't renew the whole drawing.
-		this.setWorn(Math.min(this.worn, used / InkStrokes.length(strokes)));
+		this.setWorn(used / InkStrokes.length(strokes));
 		this.entityData.set(WAXED, waxed);
 		this.scribe = scribe.getUUID();
 		this.setStrokes(strokes);
@@ -170,7 +168,15 @@ public class InkworkEntity extends Entity {
 	/** Takes away the ink this close to a line, and leaves the rest of each stroke. */
 	void rub(Surface surface, Stroke along, float distance) {
 		Stroke here = moved(along, surface, this.surface);
-		this.keepOnly(dot -> here.dots().stream().allMatch(rubbed -> rubbed.distanceTo(dot) > distance));
+		float left = Float.MAX_VALUE, top = Float.MAX_VALUE, right = -Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+		for (Dot dot : here.dots()) {
+			left = Math.min(left, dot.x() - distance);
+			right = Math.max(right, dot.x() + distance);
+			top = Math.min(top, dot.y() - distance);
+			bottom = Math.max(bottom, dot.y() + distance);
+		}
+		float l = left, t = top, r = right, b = bottom;
+		this.keepOnly(dot -> dot.x() < l || dot.x() > r || dot.y() < t || dot.y() > b || here.dots().stream().allMatch(rubbed -> rubbed.distanceTo(dot) > distance));
 	}
 
 	private static Stroke moved(Stroke stroke, Surface from, Surface to) {
@@ -240,29 +246,18 @@ public class InkworkEntity extends Entity {
 		}
 		if (this.unread) {
 			// What the old ink said no longer counts, even while the new ink is being read.
+			this.unread = false;
 			this.spells = List.of();
-			this.read(level);
+			Readings.ask(this, level.getServer());
 		}
 		this.work(level);
 	}
 
-	/** One reading at a time. If the ink changes meanwhile, it's read again afterwards. */
-	private void read(ServerLevel level) {
-		if (this.reading || READINGS.get() >= MOST_READINGS) {
-			return;
+	/** What the ink said when it was read. It may have changed since, and then it's read again. */
+	void understand(List<Stroke> read, List<Inkwork> inkworks) {
+		if (read == this.strokes) {
+			this.spells = inkworks.stream().map(inkwork -> new Working(inkwork.ring(), Spell.of(inkwork, inkwork.ring().radius()))).toList();
 		}
-		this.reading = true;
-		this.unread = false;
-		List<Stroke> strokes = this.strokes;
-		READINGS.incrementAndGet();
-		CompletableFuture.supplyAsync(() -> InkworkReader.read(strokes), Util.backgroundExecutor()).whenComplete((inkworks, error) -> READINGS.decrementAndGet()).whenCompleteAsync((inkworks, error) -> {
-			this.reading = false;
-			if (error != null) {
-				Inkmagic.LOGGER.error("Couldn't read a drawing at {}", this.blockPosition(), error);
-			} else if (!this.unread) {
-				this.spells = inkworks.stream().map(inkwork -> new Working(inkwork.ring(), Spell.of(inkwork, inkwork.ring().radius()))).toList();
-			}
-		}, level.getServer());
 	}
 
 	private void work(ServerLevel level) {
