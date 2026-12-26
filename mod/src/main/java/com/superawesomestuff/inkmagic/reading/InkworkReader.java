@@ -2,7 +2,9 @@ package com.superawesomestuff.inkmagic.reading;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -50,6 +52,16 @@ public final class InkworkReader {
 	private record Part(Inkwork inkwork, List<Stroke> strokes) {
 	}
 
+	private record Pair(Stroke a, Stroke b) {
+	}
+
+	/** Rings in rings are read from the inside out, and one that turns out to be none has its strokes read again. */
+	private record Question(Symbol.Kind kind, List<Stroke> strokes) {
+	}
+
+	private final Map<Question, Optional<SymbolReader.Reading>> readings = new HashMap<>();
+	private final Map<Pair, Float> apart = new HashMap<>();
+
 	private InkworkReader() {
 	}
 
@@ -60,56 +72,84 @@ public final class InkworkReader {
 			return List.of();
 		}
 		List<Stroke> strokes = drawing.stream().map(Stroke::oneWay).sorted(Stroke.ORDER).toList();
+		return new InkworkReader().readAll(strokes);
+	}
+
+	private List<Inkwork> readAll(List<Stroke> strokes) {
 		List<Inkwork> inkworks = new ArrayList<>();
 		while (inkworks.size() < MOST_RINGS) {
-			Optional<Part> biggest = biggest(strokes, 1);
-			if (biggest.isEmpty()) {
+			Optional<RingFinder.Found> found = RingFinder.biggest(strokes);
+			if (found.isEmpty()) {
 				break;
 			}
-			if (!biggest.get().inkwork.isRoughAndEmpty()) {
-				inkworks.add(biggest.get().inkwork);
+			Part part = this.inside(found.get(), strokes, 1);
+			if (!part.inkwork.isRoughAndEmpty()) {
+				inkworks.add(part.inkwork);
 			}
-			strokes = without(strokes, biggest.get().strokes);
+			strokes = without(strokes, part.strokes);
 		}
 		return joined(inkworks, strokes);
 	}
 
-	/** The biggest ring in some strokes, with what is inside it. */
-	private static Optional<Part> biggest(List<Stroke> strokes, int depth) {
-		return RingFinder.biggest(strokes).map(found -> {
-			Ring ring = found.ring();
-			List<Stroke> used = new ArrayList<>(found.strokes());
-			List<Stroke> inside = without(strokes, used).stream()
-				.filter(stroke -> ring.centre().distanceTo(middle(List.of(stroke))) < ring.radius())
-				.toList();
-			used.addAll(inside);
-			// A ring in the ring, unless it's only a round part of a symbol.
-			Optional<Part> inner = depth >= MOST_RINGS ? Optional.empty() : biggest(inside, depth + 1)
-				.filter(part -> part.inkwork.ring().radius() >= LEAST_INNER * ring.radius() && !(part.inkwork.hearts().isEmpty() && part.inkwork.marks().isEmpty()));
-			if (inner.isPresent()) {
-				inside = without(inside, inner.get().strokes);
+	/** Everything a ring holds, with any rings in it. */
+	private Part inside(RingFinder.Found found, List<Stroke> strokes, int depth) {
+		Ring ring = found.ring();
+		List<Stroke> inside = without(strokes, found.strokes()).stream()
+			.filter(stroke -> ring.centre().distanceTo(middle(List.of(stroke))) < ring.radius())
+			.toList();
+		List<Stroke> used = new ArrayList<>(found.strokes());
+		used.addAll(inside);
+		List<Inkwork> inner = new ArrayList<>();
+		// What may still hold a ring. The strokes of one that turns out to be a symbol are only read as that.
+		List<Stroke> left = inside;
+		while (depth < MOST_RINGS && inner.size() < MOST_RINGS) {
+			Optional<RingFinder.Found> next = RingFinder.biggest(left);
+			if (next.isEmpty() || next.get().ring().radius() < LEAST_INNER * ring.radius()) {
+				break;
 			}
-			List<Inkwork.Sign> hearts = new ArrayList<>(), marks = new ArrayList<>();
-			List<Dot> blots = new ArrayList<>();
-			for (Group group : divide(inside, ring)) {
-				for (Inkwork.Sign sign : group.division.signs) {
-					(sign.symbol().kind == Symbol.Kind.HEART ? hearts : marks).add(sign);
-				}
-				blots.addAll(group.division.blots);
+			Part part = next.get().ring().isRound() ? this.inside(next.get(), left, depth + 1) : null;
+			if (part == null || part.inkwork.isEmpty()) {
+				left = without(left, next.get().strokes());
+			} else {
+				inner.add(part.inkwork);
+				left = without(left, part.strokes);
+				inside = without(inside, part.strokes);
 			}
-			Inkwork inkwork = new Inkwork(ring, List.of(), ring.radius(), List.copyOf(hearts), List.copyOf(marks), List.copyOf(blots));
-			return new Part(inner.map(part -> inkwork.with(part.inkwork, ring.radius())).orElse(inkwork), used);
-		});
+		}
+		List<Inkwork.Sign> hearts = new ArrayList<>(), marks = new ArrayList<>();
+		List<Dot> blots = new ArrayList<>();
+		for (Group group : this.divide(inside, ring)) {
+			for (Inkwork.Sign sign : group.division.signs) {
+				(sign.symbol().kind == Symbol.Kind.HEART ? hearts : marks).add(sign);
+			}
+			blots.addAll(group.division.blots);
+		}
+		Inkwork inkwork = new Inkwork(ring, List.of(), ring.radius(), List.copyOf(hearts), List.copyOf(marks), List.copyOf(blots));
+		for (Inkwork part : inner) {
+			inkwork = inkwork.with(part, ring.radius());
+		}
+		return new Part(inkwork, used);
 	}
 
 	/** Rings with a line between them are one spell, as strong as one ring with the area of both. */
 	private static List<Inkwork> joined(List<Inkwork> inkworks, List<Stroke> lines) {
 		List<Inkwork> left = new ArrayList<>(inkworks);
 		for (Stroke line : lines) {
-			Dot start = line.dots().getFirst(), end = line.dots().getLast();
-			Optional<Inkwork> a = left.stream().filter(inkwork -> inkwork.touches(start)).findFirst(), b = left.stream().filter(inkwork -> inkwork.touches(end)).findFirst();
-			if (a.isPresent() && b.isPresent() && a.get() != b.get()) {
-				Inkwork bigger = a.get().ring().radius() >= b.get().ring().radius() ? a.get() : b.get(), smaller = bigger == a.get() ? b.get() : a.get();
+			Inkwork from = null, to = null;
+			float nearest = Float.POSITIVE_INFINITY;
+			// Rings can be so close that both ends are near both of them, so the pair that fits best is the one that was meant.
+			for (Inkwork a : left) {
+				for (Inkwork b : left) {
+					float off = a == b ? Float.POSITIVE_INFINITY : a.distanceTo(line.dots().getFirst()) + b.distanceTo(line.dots().getLast());
+					if (off < nearest) {
+						nearest = off;
+						from = a;
+						to = b;
+					}
+				}
+			}
+			if (from != null) {
+				Inkwork bigger = from.ring().radius() >= to.ring().radius() ? from : to, smaller = bigger == from ? to : from;
 				left.set(left.indexOf(bigger), bigger.with(smaller, (float) Math.hypot(bigger.radius(), smaller.radius())));
 				left.remove(smaller);
 			}
@@ -125,7 +165,7 @@ public final class InkworkReader {
 	 * Joins the closest groups of strokes first, and at each join keeps whichever explains more ink: one symbol made of both,
 	 * or what each was before.
 	 */
-	private static List<Group> divide(List<Stroke> strokes, Ring ring) {
+	private List<Group> divide(List<Stroke> strokes, Ring ring) {
 		int count = strokes.size();
 		Group[] groups = new Group[count];
 		float[][] apart = new float[count][count];
@@ -133,7 +173,7 @@ public final class InkworkReader {
 			List<Stroke> alone = List.of(strokes.get(i));
 			groups[i] = new Group(alone, asOne(alone, ring));
 			for (int j = 0; j < i; j++) {
-				apart[i][j] = apart[j][i] = Math.min(between(strokes.get(i), strokes.get(j)), between(strokes.get(j), strokes.get(i)));
+				apart[i][j] = apart[j][i] = this.apart.computeIfAbsent(new Pair(strokes.get(i), strokes.get(j)), pair -> Math.min(between(pair.a, pair.b), between(pair.b, pair.a)));
 			}
 		}
 		while (true) {
@@ -165,7 +205,7 @@ public final class InkworkReader {
 		}
 	}
 
-	private static Division asOne(List<Stroke> strokes, Ring ring) {
+	private Division asOne(List<Stroke> strokes, Ring ring) {
 		Dot middle = middle(strokes), at = middle.minus(ring.centre());
 		at = new Dot(at.x() / ring.radius(), at.y() / ring.radius());
 		float size = size(strokes) / ring.radius(), ink = 0;
@@ -174,7 +214,7 @@ public final class InkworkReader {
 		}
 		float out = (float) Math.hypot(at.x(), at.y());
 		Symbol.Kind kind = out < HEART_REACH ? Symbol.Kind.HEART : Symbol.Kind.MARK;
-		Optional<SymbolReader.Reading> reading = size > 1.4F ? Optional.empty() : SymbolReader.read(kind, strokes);
+		Optional<SymbolReader.Reading> reading = size > 1.4F ? Optional.empty() : this.readings.computeIfAbsent(new Question(kind, strokes), asked -> SymbolReader.read(asked.kind, asked.strokes));
 		if (reading.isEmpty()) {
 			return new Division(List.of(), List.of(at), -ink);
 		}

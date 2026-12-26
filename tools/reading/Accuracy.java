@@ -16,6 +16,7 @@ class Accuracy {
 		time();
 		load();
 		loadRing();
+		loadNested();
 		plain();
 		alone();
 		for (double wobble : new double[] {0.5, 1.0, 1.6}) {
@@ -124,7 +125,7 @@ class Accuracy {
 				Map<String, Integer> outcomes = new ConcurrentHashMap<>();
 				IntStream.range(0, 1000).parallel().forEach(i -> {
 					Random random = new Random(i * 17L + 5);
-					double small = nested ? 40 + 15 * random.nextDouble() : 40 + 60 * random.nextDouble(), x = nested ? 200 : 300 + small + 30 + 40 * random.nextDouble();
+					double small = nested ? 40 + 15 * random.nextDouble() : 40 + 60 * random.nextDouble(), x = nested ? 200 : 300 + small + 5 + 65 * random.nextDouble();
 					List<Stroke> strokes = new ArrayList<>();
 					for (double[] ring : new double[][] {{200, 100}, {x, small}}) {
 						List<Dot> dots = new ArrayList<>();
@@ -193,6 +194,31 @@ class Accuracy {
 			}
 			System.out.printf("%d strokes of %d dots take %.0f ms%n", size[0], size[1], (System.nanoTime() - start) / 5e6);
 		}
+	}
+
+	/** Rings in rings around dense strokes that are nothing. */
+	static void loadNested() {
+		Random random = new Random(5);
+		List<Stroke> strokes = new ArrayList<>();
+		for (int radius : new int[] {100, 90, 80, 70}) {
+			List<Dot> ring = new ArrayList<>();
+			circle(ring, 0, 0, radius, 1, 0, Math.TAU * 1.02, 0, random);
+			strokes.add(new Stroke(ring));
+		}
+		for (int i = 0; i < 60; i++) {
+			double x = 80 * random.nextDouble() - 40, y = 80 * random.nextDouble() - 40;
+			List<Dot> dots = new ArrayList<>();
+			for (int d = 0; d < 90; d++) {
+				dots.add(new Dot((float) (x + 8 * random.nextGaussian()), (float) (y + 8 * random.nextGaussian())));
+			}
+			strokes.add(new Stroke(dots));
+		}
+		InkworkReader.read(strokes);
+		long start = System.nanoTime();
+		for (int i = 0; i < 3; i++) {
+			InkworkReader.read(strokes);
+		}
+		System.out.printf("four nested rings around dense strokes take %.0f ms%n", (System.nanoTime() - start) / 3e6);
 	}
 
 	/** Short strokes that nearly chain into a ring, beside dense ones: the slowest known drawing for the ring finder. */

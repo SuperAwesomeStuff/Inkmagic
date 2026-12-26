@@ -149,7 +149,7 @@ public final class Casting {
 				continue;
 			}
 			if (lattice < 0 && !soft && solid != Blocks.AIR && state.is(solid)) {
-				changes.breakUp(pos, 1);
+				changes.breakUp(pos, Float.MAX_VALUE);
 				continue;
 			}
 			if (knot < 0 && !soft && substances.contains(Substance.LOAM)) {

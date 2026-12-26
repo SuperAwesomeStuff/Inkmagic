@@ -4,6 +4,8 @@ import static com.superawesomestuff.inkmagic.gametest.Drawings.Mark.in;
 import static com.superawesomestuff.inkmagic.gametest.Drawings.Mark.out;
 import static com.superawesomestuff.inkmagic.gametest.Drawings.spell;
 
+import com.superawesomestuff.inkmagic.reading.Dot;
+import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
@@ -11,6 +13,7 @@ import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -221,6 +224,24 @@ public class SpellTests {
 		helper.succeed();
 	}
 
+	/** With the area of both rings, and never with less than either alone. */
+	@GameTest
+	public void joiningRingsMakesThemStronger(GameTestHelper helper) {
+		for (boolean empty : new boolean[] {true, false}) {
+			List<Stroke> strokes = new ArrayList<>(spell(Symbol.EMBER, out(Symbol.LANCE)));
+			Spell alone = read(strokes, PAGE);
+			for (Stroke stroke : empty ? Drawings.ring(0) : spell(Symbol.EMBER)) {
+				strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(230 + dot.x(), dot.y())).toList()));
+			}
+			strokes.add(new Stroke(List.of(new Dot(201, 100), new Dot(229, 100))));
+			Inkwork joined = InkworkReader.read(strokes).getFirst();
+			Spell both = Spell.of(joined, PAGE * joined.radius() / joined.ring().radius());
+			helper.assertTrue(Math.abs(both.power() / alone.power() - Math.pow(2, 0.25)) < 0.03, "Twice the area should be 1.19 times the power, not " + both.power() / alone.power());
+			helper.assertTrue(both.amount(Symbol.LANCE) == alone.amount(Symbol.LANCE), "The mark should count as before");
+		}
+		helper.succeed();
+	}
+
 	/** Two hearts in one ring: loam builds, and the other works on what it built. */
 	@GameTest
 	public void heartsWorkOnEachOthersLattice(GameTestHelper helper) {
@@ -231,6 +252,11 @@ public class SpellTests {
 			Spell both = new Spell(Stream.of(Symbol.LOAM, heart).sorted().toList(), one.marks(), one.power(), one.steadiness(), one.seconds(), one.leanX(), one.leanY());
 			Casting.cast(both, origin(helper, (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL)));
 			helper.assertBlockPresent(block, ahead);
+			Map<Symbol, Float> reversed = new EnumMap<>(both.marks());
+			reversed.put(Symbol.LATTICE, -2F);
+			Casting.cast(new Spell(both.hearts(), reversed, one.power(), one.steadiness(), one.seconds(), one.leanX(), one.leanY()),
+				origin(helper, (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL)));
+			helper.assertBlockPresent(Blocks.AIR, ahead);
 			for (BlockPos pos : BlockPos.betweenClosed(1, 1, 1, 7, 6, 7)) {
 				helper.setBlock(pos, Blocks.AIR);
 			}

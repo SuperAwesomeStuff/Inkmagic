@@ -179,6 +179,32 @@ public class ReadingTests {
 	}
 
 	@GameTest
+	public void ringsJoinAcrossAnyGap(GameTestHelper helper) {
+		for (int gap : new int[] {3, 10, 19, 21, 60}) {
+			List<Stroke> strokes = new ArrayList<>(Drawings.spell(Symbol.EMBER));
+			for (Stroke stroke : Drawings.spell(Symbol.TIDE)) {
+				strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(200 + gap + dot.x(), dot.y())).toList()));
+			}
+			strokes.add(new Stroke(List.of(new Dot(200, 100), new Dot(200 + gap, 100))));
+			helper.assertTrue(InkworkReader.read(strokes).size() == 1, "A line should join rings " + gap + " apart");
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void everyRingInARingIsRead(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>(ring(0));
+		for (int side : new int[] {0, 1}) {
+			for (Stroke stroke : Drawings.spell(side == 0 ? Symbol.EMBER : Symbol.TIDE)) {
+				strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(15 + 90 * side + dot.x() * 0.4F, 60 + dot.y() * 0.4F)).toList()));
+			}
+		}
+		Inkwork inkwork = InkworkReader.read(strokes).getFirst();
+		helper.assertTrue(inkwork.hearts().size() == 2 && inkwork.blots().isEmpty() && inkwork.rings().size() == 3, "Read " + inkwork);
+		helper.succeed();
+	}
+
+	@GameTest
 	public void aRingInARingAddsItsSymbols(GameTestHelper helper) {
 		List<Stroke> strokes = new ArrayList<>(ring(0));
 		for (Stroke stroke : Drawings.spell(Symbol.EMBER, Drawings.Mark.out(Symbol.LANCE), Drawings.Mark.in(Symbol.LOFT))) {

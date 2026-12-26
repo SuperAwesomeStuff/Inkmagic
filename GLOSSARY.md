@@ -4,8 +4,10 @@ Words that mean something specific in this project. Use them in docs, code and i
 
 Until something is built, its rules are in the [design map](docs/design-map.md).
 
-- **Inkwork:** one drawing that can be a spell: a ring and everything in it.
-- **Ring:** the outer circle. Closing it casts the spell.
+- **Inkwork:** one drawing that can be a spell: a ring, everything in it, and any rings [joined to it](docs/systems/reading.md#what-it-reads).
+- **Ring:** the circle around a spell. Closing it casts the spell, or the last one if there are several.
+- **Joined rings:** rings with a line between them, which are one spell.
+- **Nested ring:** a ring with symbols of its own inside another.
 - **Heart:** the symbol in the middle. It sets what the magic is made of.
 - **Mark:** a symbol around the heart. It sets what the magic does.
 - **Reversed:** a mark that points at the heart, with the opposite meaning.

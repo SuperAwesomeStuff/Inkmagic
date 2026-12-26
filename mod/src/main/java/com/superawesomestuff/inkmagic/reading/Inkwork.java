@@ -12,13 +12,13 @@ import java.util.stream.Stream;
  * @param blots groups of strokes inside the rings that aren't clearly any symbol
  */
 public record Inkwork(Ring ring, List<Ring> others, float radius, List<Sign> hearts, List<Sign> marks, List<Dot> blots) {
-	private static final float EMPTY_ROUNDNESS = 0.35F, SHORT = 1.2F;
+	private static final float MISS = 0.25F;
 
 	/**
 	 * A symbol where it was drawn.
 	 *
 	 * @param at from the centre of its own ring, in radii of that ring
-	 * @param size its longest side, in radii of the whole spell
+	 * @param size its longest side, in radii of that ring, or less if the ring was joined to a bigger one
 	 * @param outward for a mark, 1 points straight out of the ring, -1 straight at the heart and 0 sideways
 	 * @param facing the direction a mark points on the drawing, in radians
 	 */
@@ -36,32 +36,44 @@ public record Inkwork(Ring ring, List<Ring> others, float radius, List<Sign> hea
 		return this.rings().stream().allMatch(Ring::closed);
 	}
 
-	/** A ring with no symbol in it has to be rounder than this. Loam starts with a square, which is at 0. */
+	/** Loam starts with a square, which mustn't be taken for an empty ring. */
 	boolean isRoughAndEmpty() {
-		return this.hearts.isEmpty() && this.marks.isEmpty() && this.ring.roundness() < EMPTY_ROUNDNESS;
+		return this.isEmpty() && !this.ring.isRound();
 	}
 
-	/** Whether a line from outside that ends here is drawn to one of its rings. It may stop just short, or overshoot into the ring. */
-	boolean touches(Dot dot) {
-		return this.rings().stream().anyMatch(ring -> ring.centre().distanceTo(dot) <= ring.radius() * SHORT);
-	}
-
-	public List<Ring> rings() {
-		return Stream.concat(Stream.of(this.ring), this.others.stream()).toList();
+	boolean isEmpty() {
+		return this.hearts.isEmpty() && this.marks.isEmpty();
 	}
 
 	/**
-	 * This spell with everything another one has, which was drawn inside or joined to it. Its symbols count for less, by how much
-	 * smaller its ring is than the whole.
+	 * How far a line from outside ends from the nearest of its rings. It may stop just short, or overshoot into the ring. Further
+	 * off than that is infinitely far.
 	 */
-	Inkwork with(Inkwork other, float radius) {
-		return new Inkwork(this.ring, Stream.concat(this.others.stream(), other.rings().stream()).toList(), radius,
-			both(this.hearts, this.radius, other.hearts, other.radius, radius), both(this.marks, this.radius, other.marks, other.radius, radius),
-			Stream.concat(this.blots.stream(), other.blots.stream()).toList());
+	float distanceTo(Dot end) {
+		float nearest = Float.POSITIVE_INFINITY;
+		for (Ring ring : this.rings()) {
+			float off = Math.abs(ring.centre().distanceTo(end) - ring.radius());
+			nearest = off <= MISS * ring.radius() ? Math.min(nearest, off) : nearest;
+		}
+		return nearest;
 	}
 
-	private static List<Sign> both(List<Sign> ours, float ourRadius, List<Sign> theirs, float theirRadius, float radius) {
-		return Stream.concat(ours.stream().map(sign -> sign.scaled(ourRadius / radius)), theirs.stream().map(sign -> sign.scaled(theirRadius / radius))).toList();
+	public List<Ring> rings() {
+		return both(List.of(this.ring), this.others);
+	}
+
+	/**
+	 * This spell with everything another one has, whose ring is smaller. Its marks count for less, by how much smaller it is, so
+	 * that a tiny ring can't add as much as a big one.
+	 */
+	Inkwork with(Inkwork other, float radius) {
+		float smaller = other.ring.radius() / this.ring.radius();
+		return new Inkwork(this.ring, both(this.others, other.rings()), radius, both(this.hearts, other.hearts),
+			both(this.marks, other.marks.stream().map(mark -> mark.scaled(smaller)).toList()), both(this.blots, other.blots));
+	}
+
+	private static <T> List<T> both(List<T> ours, List<T> theirs) {
+		return Stream.concat(ours.stream(), theirs.stream()).toList();
 	}
 
 	/** There's something in the ring, but no heart that can be made out. An empty ring is a spell of its own, and this isn't one. */
