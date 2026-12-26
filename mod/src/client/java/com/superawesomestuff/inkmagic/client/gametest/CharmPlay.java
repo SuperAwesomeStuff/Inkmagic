@@ -7,14 +7,17 @@ import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.spell.Push;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 /** A player jumps in mid-air with a gale on their boots. */
 final class CharmPlay {
@@ -42,8 +45,34 @@ final class CharmPlay {
 		if (plain > 1.4 || charmed < plain + 1) {
 			throw new AssertionError("A second jump should only work with the charm: " + plain + " blocks high without and " + charmed + " with it (" + where + ")");
 		}
-		server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY));
-		context.waitTicks(40);
+		double ground = height(context);
+		// A dedicated server kicks players who stay up for 80 ticks, unless it knows that a spell is what holds them.
+		context.getInput().holdKeyFor(options -> options.keyJump, 2);
+		context.waitTicks(5);
+		for (int i = 0; i < 20; i++) {
+			context.getInput().holdKeyFor(options -> options.keyJump, 2);
+			context.waitTicks(4);
+		}
+		if (context.computeOnClient(minecraft -> minecraft.player == null)) {
+			throw new AssertionError("The player was kicked for flying with their boots (" + where + ")");
+		}
+		double top = height(context);
+		if (top < ground + 20) {
+			throw new AssertionError("Boots should carry a player up: from " + ground + " to " + top + " (" + where + ")");
+		}
+		server.runOnServer(s -> {
+			ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
+			player.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+			player.resetFallDistance();
+			player.teleportTo(player.getX(), ground, player.getZ());
+		});
+		context.waitTicks(5);
+		context.waitFor(minecraft -> minecraft.player.onGround() && minecraft.player.isAlive());
+		context.waitTicks(20);
+		double one = pushedUp(context, server, 1), two = pushedUp(context, server, 2);
+		if (one < 0.3 || two < one * 2) {
+			throw new AssertionError("Two pushes in one tick should add up: " + one + " and " + two + " blocks high (" + where + ")");
+		}
 	}
 
 	/** Returns how high the player got. */
@@ -56,6 +85,20 @@ final class CharmPlay {
 			if (i == 5) {
 				context.getInput().holdKeyFor(options -> options.keyJump, 2);
 			}
+		}
+		return highest - ground;
+	}
+
+	private static double pushedUp(ClientGameTestContext context, TestServerContext server, int times) {
+		double ground = height(context), highest = ground;
+		server.runOnServer(s -> {
+			for (int i = 0; i < times; i++) {
+				ServerPlayNetworking.send(s.getPlayerList().getPlayers().getFirst(), new Push(new Vec3(0, 0.4, 0)));
+			}
+		});
+		for (int i = 0; i < 40; i++) {
+			context.waitTick();
+			highest = Math.max(highest, height(context));
 		}
 		return highest - ground;
 	}

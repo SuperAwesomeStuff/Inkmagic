@@ -4,6 +4,7 @@ import com.superawesomestuff.inkmagic.reading.Symbol;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +27,6 @@ import net.minecraft.world.phys.Vec3;
 public final class Casting {
 	/** How many blocks one casting may look at and change. */
 	private static final int MOST_LOOKED_AT = 4000, MOST_CHANGED = 48;
-	private static final double FASTEST = 3;
 	/** A beam shows from this far out, or its start would cover the caster's whole screen. */
 	private static final double CLEAR_VIEW = 2;
 	private static final double MOST_WAVER = Math.toRadians(35);
@@ -123,15 +123,16 @@ public final class Casting {
 		if (motion.lengthSqr() < 1e-4 || !entity.isPushable() && entity instanceof LivingEntity) {
 			return;
 		}
-		// The server doesn't know a player's own speed, except from where they went.
-		Vec3 moving = entity instanceof ServerPlayer player ? player.getKnownMovement() : entity.getDeltaMovement();
-		if (motion.y > 0 && moving.y < 0) {
-			moving = new Vec3(moving.x, 0, moving.z); // A push up catches a fall.
+		Push push = new Push(motion);
+		if (entity instanceof ServerPlayer player) {
+			ServerPlayNetworking.send(player, push);
+			if (motion.y > 0) {
+				player.connection.resetFlyingTicks(); // Or the server would kick them for flying.
+			}
+		} else {
+			entity.setDeltaMovement(push.on(entity.getDeltaMovement()));
+			entity.syncVelocity = true;
 		}
-		double most = Math.max(FASTEST, moving.length());
-		Vec3 pushed = moving.add(motion);
-		entity.setDeltaMovement(pushed.length() > most ? pushed.normalize().scale(most) : pushed);
-		entity.syncVelocity = true;
 	}
 
 	private static void changeBlocks(Spell spell, List<Substance> substances, Origin origin, Reach reach, boolean soft) {

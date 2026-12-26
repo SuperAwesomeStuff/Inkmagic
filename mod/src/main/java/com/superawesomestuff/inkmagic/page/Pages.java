@@ -100,6 +100,11 @@ public final class Pages {
 		}
 	}
 
+	/** Whether this drawing would have to wait for another of the player's to be read. */
+	public static boolean isReading(ServerPlayer player, PageDrawing drawing) {
+		return WAITING.containsKey(player.getUUID()) && !KNOWN.containsKey(drawing);
+	}
+
 	/**
 	 * One at a time for each player, and the latest request waits. Reading is slow enough that anyone who kept asking could
 	 * hold up the whole server. Only used on the server thread.

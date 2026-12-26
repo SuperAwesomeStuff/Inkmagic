@@ -10,10 +10,12 @@ import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.spell.Push;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -23,6 +25,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.monster.illager.Vindicator;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -61,14 +64,53 @@ public class CharmTests {
 		helper.runAfterDelay(20, () -> {
 			helper.assertTrue(player.getItemBySlot(EquipmentSlot.FEET).get(InkItems.CHARM).worn() == 0, "Boots on the ground should do nothing");
 			player.setOnGround(false);
-			player.setKnownMovement(new Vec3(0.3, -0.8, 0));
 			Charms.jump(player);
 			helper.succeedWhen(() -> {
 				Charm charm = player.getItemBySlot(EquipmentSlot.FEET).get(InkItems.CHARM);
 				helper.assertTrue(charm.worn() > 0 && charm.worn() < 0.1F, "One jump should wear the ink a little, not " + charm.worn());
-				helper.assertTrue(player.getDeltaMovement().y > 0.4 && player.getDeltaMovement().x > 0.2, "It should catch the fall and keep the speed: " + player.getDeltaMovement());
 				player.discard();
 			});
+		});
+	}
+
+	@GameTest
+	public void pushesCatchAFallAndAddUp(GameTestHelper helper) {
+		Vec3 once = new Push(new Vec3(0, 0.5, 0)).on(new Vec3(0.3, -0.8, 0)), twice = new Push(new Vec3(0, 0.5, 0)).on(once);
+		helper.assertTrue(once.equals(new Vec3(0.3, 0.5, 0)) && twice.equals(new Vec3(0.3, 1, 0)), "Once " + once + ", twice " + twice);
+		helper.succeed();
+	}
+
+	/** Another mod's tool that breaks a second block in answer to the first. */
+	private static ServerPlayer digger;
+	private static BlockPos alsoBroken;
+
+	static {
+		PlayerBlockBreakEvents.AFTER.register((level, breaker, pos, state, contents) -> {
+			if (breaker == digger && !pos.equals(alsoBroken)) {
+				digger.gameMode.destroyBlock(alsoBroken);
+			}
+		});
+	}
+
+	@GameTest(maxTicks = 200)
+	public void aToolCastsAtTheBlockThatWasMined(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		BlockPos mined = new BlockPos(1, 2, 4), other = new BlockPos(6, 2, 4), water = new BlockPos(1, 2, 5), otherWater = new BlockPos(6, 2, 5);
+		for (BlockPos stone : List.of(mined, other)) {
+			helper.setBlock(stone, Blocks.STONE);
+		}
+		for (BlockPos pool : List.of(water, otherWater)) {
+			helper.setBlock(pool, Blocks.WATER);
+		}
+		player.setItemInHand(InteractionHand.MAIN_HAND, charmed(Items.IRON_PICKAXE, drawing(Symbol.RIME, out(Symbol.BLOOM))));
+		digger = player;
+		alsoBroken = helper.absolutePos(other);
+		player.gameMode.destroyBlock(helper.absolutePos(mined));
+		helper.assertBlockPresent(Blocks.AIR, other);
+		helper.succeedWhen(() -> {
+			helper.assertBlockPresent(Blocks.ICE, water);
+			helper.assertBlockNotPresent(Blocks.ICE, otherWater);
+			player.discard();
 		});
 	}
 
@@ -105,6 +147,26 @@ public class CharmTests {
 	}
 
 	@GameTest(maxTicks = 200)
+	public void theHarmOfACharmAddsToTheBlow(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		player.getAttribute(Attributes.ATTACK_SPEED).setBaseValue(1024); // Every blow at full strength.
+		Pig plain = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(1.5, 2, 4.5)), struck = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WOODEN_SWORD));
+		player.doTick();
+		player.attack(plain);
+		player.setItemInHand(InteractionHand.MAIN_HAND, charmed(Items.WOODEN_SWORD, drawing(Symbol.VOLT)));
+		player.doTick();
+		player.attack(struck);
+		helper.succeedWhen(() -> {
+			helper.assertTrue(plain.getHealth() < plain.getMaxHealth() - 2 && struck.getHealth() < plain.getHealth() - 1, "A plain blow left " + plain.getHealth() + " and a charmed one " + struck.getHealth());
+			float left = struck.getHealth();
+			struck.hurtServer(helper.getLevel(), helper.getLevel().damageSources().generic(), 3);
+			helper.assertTrue(struck.getHealth() == left, "The pause after the blow should still stop a weaker hit");
+			player.discard();
+		});
+	}
+
+	@GameTest(maxTicks = 200)
 	public void aKillingBlowCastsToo(GameTestHelper helper) {
 		ServerPlayer player = player(helper);
 		Pig weak = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5)), beside = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(5.2, 2, 4.5));
@@ -120,8 +182,18 @@ public class CharmTests {
 
 	@GameTest(maxTicks = 200)
 	public void aShieldCastsWhenItStopsABlow(GameTestHelper helper) {
+		stopABlow(helper, ItemStack.EMPTY);
+	}
+
+	@GameTest(maxTicks = 200)
+	public void aShieldCastsEvenIfAnAxeKnocksItDown(GameTestHelper helper) {
+		stopABlow(helper, new ItemStack(Items.IRON_AXE));
+	}
+
+	private static void stopABlow(GameTestHelper helper, ItemStack weapon) {
 		ServerPlayer player = player(helper);
-		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4));
+		Vindicator attacker = helper.spawnWithNoFreeWill(EntityTypes.VINDICATOR, new Vec3(4.5, 2, 4));
+		attacker.setItemSlot(EquipmentSlot.MAINHAND, weapon);
 		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket()); // Nothing can hurt a player who is still loading.
 		player.setItemInHand(InteractionHand.OFF_HAND, charmed(Items.SHIELD, drawing(Symbol.EMBER)));
 		player.startUsingItem(InteractionHand.OFF_HAND);
@@ -131,10 +203,11 @@ public class CharmTests {
 				helper.assertTrue(player.isBlocking(), "The shield should be up");
 			})
 			.thenExecute(() -> {
-				helper.assertFalse(pig.isOnFire(), "Holding the shield up shouldn't cast");
-				player.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(pig), 4);
+				helper.assertFalse(attacker.isOnFire(), "Holding the shield up shouldn't cast");
+				attacker.doHurtTarget(helper.getLevel(), player);
+				helper.assertTrue(player.isBlocking() == weapon.isEmpty(), "Only an axe should knock the shield down");
 			})
-			.thenWaitUntil(() -> helper.assertTrue(pig.isOnFire(), "The shield should set fire to what struck it"))
+			.thenWaitUntil(() -> helper.assertTrue(attacker.isOnFire(), "The shield should set fire to what struck it"))
 			.thenExecute(player::discard)
 			.thenSucceed();
 	}

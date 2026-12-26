@@ -35,7 +35,7 @@ public final class InkItems {
 	public static final DataComponentType<PageDrawing> DRAWING = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Inkmagic.id("drawing"),
 		DataComponentType.<PageDrawing>builder().persistent(PageDrawing.CODEC).networkSynchronized(PageDrawing.STREAM_CODEC).build());
 	public static final DataComponentType<Charm> CHARM = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Inkmagic.id("charm"),
-		DataComponentType.<Charm>builder().persistent(Charm.CODEC).networkSynchronized(Charm.STREAM_CODEC).build());
+		DataComponentType.<Charm>builder().persistent(Charm.CODEC).networkSynchronized(Charm.STREAM_CODEC).ignoreSwapAnimation().build());
 	public static final DataComponentType<Float> INK = Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, Inkmagic.id("ink"),
 		DataComponentType.<Float>builder().persistent(Codec.floatRange(0, FULL_PEN)).networkSynchronized(ByteBufCodecs.FLOAT).build());
 

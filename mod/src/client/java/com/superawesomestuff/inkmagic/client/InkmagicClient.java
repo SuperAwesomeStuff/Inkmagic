@@ -1,10 +1,11 @@
 package com.superawesomestuff.inkmagic.client;
 
-import com.superawesomestuff.inkmagic.client.page.PageScreen;
 import com.superawesomestuff.inkmagic.client.charm.CharmClient;
+import com.superawesomestuff.inkmagic.client.page.PageScreen;
 import com.superawesomestuff.inkmagic.client.surface.BlockPen;
 import com.superawesomestuff.inkmagic.client.surface.InkworkRenderer;
 import com.superawesomestuff.inkmagic.page.PageItem;
+import com.superawesomestuff.inkmagic.spell.Push;
 import com.superawesomestuff.inkmagic.surface.InkworkEntity;
 import com.superawesomestuff.inkmagic.surface.ShowInkwork;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
@@ -25,6 +26,7 @@ public class InkmagicClient implements ClientModInitializer {
 				BlockPen.arrived(packet);
 			}
 		});
+		ClientPlayNetworking.registerGlobalReceiver(Push.TYPE, (push, context) -> context.player().setDeltaMovement(push.on(context.player().getDeltaMovement())));
 		BlockPen.register();
 		CharmClient.register();
 	}
