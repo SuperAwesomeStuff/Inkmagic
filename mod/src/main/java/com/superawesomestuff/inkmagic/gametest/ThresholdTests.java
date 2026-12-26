@@ -26,6 +26,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -45,7 +46,7 @@ public class ThresholdTests {
 		whenBothWork(helper, () -> {
 			stand(helper, player, HERE);
 			Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(2.9, 2, 2.5));
-			Entity near = item(helper, new Vec3(2.5, 2, 1.6)), outside = item(helper, new Vec3(2.5, 2, 1.2));
+			Entity near = item(helper, Items.APPLE, new Vec3(2.5, 2, 1.6)), outside = item(helper, Items.BREAD, new Vec3(2.5, 2, 1.2));
 			Entity stand = helper.spawn(EntityTypes.ARMOR_STAND, new Vec3(2.1, 2, 2.5));
 			helper.runAfterDelay(15, () -> {
 				helper.assertTrue(isAt(helper, player, HERE), "Standing in it isn't enough");
@@ -334,8 +335,8 @@ public class ThresholdTests {
 		return player;
 	}
 
-	private static Entity item(GameTestHelper helper, Vec3 at) {
-		Entity item = helper.spawnItem(Items.APPLE, at);
+	private static Entity item(GameTestHelper helper, Item what, Vec3 at) {
+		Entity item = helper.spawnItem(what, at);
 		item.setDeltaMovement(Vec3.ZERO);
 		return item;
 	}
