@@ -50,6 +50,11 @@ final class CharmPlay {
 			throw new AssertionError("A second jump should only work with the charm: " + plain + " blocks high without and " + charmed + " with it (" + where + ")");
 		}
 		double ground = height(context);
+		context.getInput().holdKeyFor(options -> options.keyJump, 30);
+		if (height(context) > ground + 1.4) {
+			throw new AssertionError("Holding the button from the ground on is only an ordinary jump (" + where + ")");
+		}
+		context.waitFor(minecraft -> minecraft.player.onGround());
 		context.runOnClient(minecraft -> minecraft.options.setCameraType(CameraType.THIRD_PERSON_FRONT));
 		server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().connection.teleport(s.getPlayerList().getPlayers().getFirst().getX(), ground, s.getPlayerList().getPlayers().getFirst().getZ(), 0, -50));
 		context.waitTicks(5);
@@ -64,10 +69,7 @@ final class CharmPlay {
 		// A dedicated server kicks players who stay up for 80 ticks, unless it knows that a spell is what holds them.
 		context.getInput().holdKeyFor(options -> options.keyJump, 2);
 		context.waitTicks(5);
-		for (int i = 0; i < 20; i++) {
-			context.getInput().holdKeyFor(options -> options.keyJump, 2);
-			context.waitTicks(4);
-		}
+		context.getInput().holdKeyFor(options -> options.keyJump, 120);
 		if (context.computeOnClient(minecraft -> minecraft.player == null)) {
 			throw new AssertionError("The player was kicked for flying with their boots (" + where + ")");
 		}

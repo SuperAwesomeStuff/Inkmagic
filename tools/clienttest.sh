@@ -148,6 +148,10 @@ if [ -n "${BESIDE:-}" ]; then
 	trap 'rm -rf "$REPO/mod/beside"' EXIT
 	mkdir -p "$REPO/mod/beside"
 	cp "$BESIDE" "$REPO/mod/beside/"
+	if [ -z "$(git -C "$REPO" ls-files --others --exclude-standard mod/beside)" ]; then
+		echo "Git ignores $BESIDE, so it wouldn't be sent." >&2
+		exit 1
+	fi
 fi
 
 echo "Running the client game tests on the test host (run $RUN)"
@@ -157,6 +161,7 @@ code=0
 	git ls-files -z --cached --others --exclude-standard mod \
 		| while IFS= read -r -d '' file; do [ ! -f "$file" ] || printf '%s\0' "$file"; done \
 		| tar --null -T - -cf -
+	rm -rf mod/beside   # Sent. A commit or another run mustn't pick it up.
 ) | ssh -o BatchMode=yes "$HOST" "bash -c $(printf '%q' "$REMOTE_SCRIPT") clienttest $CACHE $RUN ${GAMES[*]}" || code=$?
 if [ "$code" -eq 255 ]; then echo "Couldn't reach the test host, or lost the connection." >&2; exit 255; fi
 

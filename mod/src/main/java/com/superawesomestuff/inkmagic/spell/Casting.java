@@ -9,14 +9,18 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -33,6 +37,8 @@ public final class Casting {
 	/** How many blocks one casting may look at and change. */
 	static final int MOST_LOOKED_AT = 4000;
 	private static final int MOST_CHANGED = 48;
+	/** Where water runs. */
+	private static final List<Direction> LEAKS = List.of(Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
 	/** A beam shows from this far out, or its start would cover the caster's whole screen. */
 	private static final double CLEAR_VIEW = 2;
 	private static final double MOST_WAVER = Math.toRadians(35);
@@ -174,15 +180,25 @@ public final class Casting {
 		BlockChanges changes = new BlockChanges(level, origin.caster(), MOST_CHANGED);
 		float lattice = spell.amount(Symbol.LATTICE), knot = spell.amount(Symbol.KNOT);
 		Block solid = solid(spell);
+		boolean water = solid == Blocks.AIR && lattice != 0 && substances.contains(Substance.TIDE);
+		List<BlockPos> toFill = new ArrayList<>();
 		int looked = 0;
 		for (BlockPos pos : inside(reach)) {
 			if (looked++ >= MOST_LOOKED_AT) {
-				return;
+				break;
 			}
 			BlockState state = level.getBlockState(pos);
 			// A lattice or ice that covered its own drawing, or a spell that dug it up, would stop at once.
 			double out = Vec3.atCenterOf(pos).subtract(origin.at()).dot(origin.out());
 			if (!origin.held() && (out > 0 && out < 1 ? lattice > 0 || !state.getFluidState().isEmpty() : (lattice < 0 || knot < 0) && out < 0 && out > -1)) {
+				continue;
+			}
+			if (lattice > 0 && water) {
+				toFill.add(pos);
+				continue;
+			}
+			if (lattice < 0 && !soft && water && state.is(Blocks.WATER)) {
+				changes.turn(pos, Blocks.AIR.defaultBlockState());
 				continue;
 			}
 			if (lattice > 0) {
@@ -208,6 +224,28 @@ public final class Casting {
 				}
 			}
 		}
+		pour(level, toFill, changes);
+	}
+
+	/** Fills whatever holds water, from the bottom up. Where it would run out over the land there's none, or a spell could flood a town. */
+	private static void pour(ServerLevel level, List<BlockPos> places, BlockChanges changes) {
+		Set<BlockPos> water = places.stream().filter(pos -> {
+			BlockState state = level.getBlockState(pos);
+			return state.canBeReplaced() && !state.getFluidState().is(FluidTags.LAVA) && !level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos);
+		}).collect(Collectors.toCollection(HashSet::new));
+		while (water.removeIf(pos -> LEAKS.stream().anyMatch(side -> !water.contains(pos.relative(side)) && !holdsWater(level, pos.relative(side), side.getOpposite())))) {
+			// Without that place, the ones beside it may leak too.
+		}
+		water.stream().sorted(Comparator.comparingInt(BlockPos::getY)).forEach(pos -> {
+			if (!level.getFluidState(pos).isSource()) {
+				changes.fill(pos, Blocks.WATER.defaultBlockState());
+			}
+		});
+	}
+
+	private static boolean holdsWater(ServerLevel level, BlockPos pos, Direction side) {
+		BlockState state = level.getBlockState(pos);
+		return state.isFaceSturdy(level, pos, side) || state.getFluidState().isSource() && state.getFluidState().is(FluidTags.WATER);
 	}
 
 	/** Nearest first, so that a spell that runs out of changes leaves the far end undone. */
@@ -241,6 +279,7 @@ public final class Casting {
 			case RIME -> Blocks.PACKED_ICE;
 			case VERDURE -> Blocks.MOSS_BLOCK;
 			case GLOW -> Blocks.LIGHT;
+			// Tide builds with water, which can't stand by itself: see pour.
 			case EMBER, TIDE, GALE, VOLT, MARROW, YORE, THRESHOLD -> Blocks.AIR;
 		};
 	}

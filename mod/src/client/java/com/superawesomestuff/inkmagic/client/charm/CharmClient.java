@@ -14,7 +14,11 @@ import net.minecraft.network.chat.Component;
 
 /** What charms need from the player's own game: the jump button in mid-air, and lines in tooltips. */
 public final class CharmClient {
+	/** A little longer than the pause between two castings, or the server would skip some. */
+	private static final int TICKS_BETWEEN_PUSHES = 6;
 	private static boolean pressed, wasInAir;
+	/** Ticks since the last push of a jump in mid-air whose button is still held, or below 0. */
+	private static int flying = -1;
 
 	private CharmClient() {
 	}
@@ -39,8 +43,11 @@ public final class CharmClient {
 			return;
 		}
 		boolean now = minecraft.player.input.keyPresses.jump();
-		// The press that leaves the ground is an ordinary jump.
-		if (now && !pressed && wasInAir && Charms.canJump(minecraft.player)) {
+		// The press that leaves the ground is an ordinary jump, and holding that one does nothing more.
+		if (!now || !Charms.canJump(minecraft.player)) {
+			flying = -1;
+		} else if (!pressed && wasInAir || flying >= 0 && ++flying >= TICKS_BETWEEN_PUSHES) {
+			flying = 0;
 			ClientPlayNetworking.send(new AirJump());
 		}
 		pressed = now;

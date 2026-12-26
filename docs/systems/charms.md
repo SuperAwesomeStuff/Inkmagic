@@ -6,7 +6,7 @@ Craft the item, a drawn page and a piece of string together. A new page replaces
 
 | Item | Casts when | Where the spell goes |
 | --- | --- | --- |
-| Boots | You jump in mid-air | Up from your feet. The top of the page points ahead |
+| Boots | You jump in mid-air, and again and again while you hold the button | Up from your feet. The top of the page points ahead |
 | Pickaxe, axe, shovel, hoe | You break a block with it | Where the block was, the way you look |
 | Sword, axe, spear, mace, trident | You hit a creature with it, killing blows included | At the creature, the way you look |
 | Shield | It stops a blow | Out from the shield, the way you look |

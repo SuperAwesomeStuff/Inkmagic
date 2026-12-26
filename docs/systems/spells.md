@@ -11,7 +11,7 @@ A *heart* sets what the magic does to whatever it reaches. Two or more hearts in
 | Heart | Creatures | Blocks |
 | --- | --- | --- |
 | Ember | Burns, thaws | Lights fires, melts ice and snow, dries mud and sponges, bakes clay and packed mud |
-| Tide | Puts out, pushes | Puts out fire, wets farmland, hardens lava, softens packed mud |
+| Tide | Puts out, pushes | Puts out fire, wets farmland, hardens lava, softens packed mud, makes or drains water with a Lattice |
 | Loam | Hurts, slows | Breaks blocks with a reversed Knot |
 | Gale | Pushes hard, stops a fall from hurting | Blows out fire |
 | Glow | Outlines | Leaves light with a Lattice |
@@ -35,6 +35,8 @@ They shape every heart but a [Threshold](forbidden.md#threshold), which reads th
 | Tarry | Twice as long, 15% weaker | Half as long, stronger |
 | Hush | No harm, slowing, fire or breaking, and half the push | Up to a quarter more harm for each |
 | Lattice | Fills the reach with a solid: packed mud, packed ice, moss or light | Breaks that solid |
+
+A lattice of Tide alone, or with hearts that have no solid, fills with water whatever can hold it, such as a hole, a trough or a moat. Where the water would run out there is none, and none where it evaporates. Reversed, it drains water.
 
 A lattice is built by the first heart in the table above that has a solid. The other hearts in the spell then work on it as they would on a block in the world: ember bakes packed mud into terracotta, and tide softens it into mud.
 

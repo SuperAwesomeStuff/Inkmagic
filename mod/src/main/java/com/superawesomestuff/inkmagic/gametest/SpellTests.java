@@ -117,6 +117,33 @@ public class SpellTests {
 		helper.succeed();
 	}
 
+	@GameTest(maxTicks = 60)
+	public void aLatticeOfTideFillsOnlyWhatHoldsWater(GameTestHelper helper) {
+		BlockPos.betweenClosed(2, 1, 2, 6, 3, 6).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+		BlockPos.betweenClosed(3, 2, 3, 5, 3, 5).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+		tide(helper, 1);
+		assertWater(helper, 18, "The hole should be full, and nothing above it");
+		tide(helper, -1);
+		assertWater(helper, 0, "Reversed, it should drain the hole");
+		helper.setBlock(new BlockPos(2, 3, 4), Blocks.AIR);
+		tide(helper, 1);
+		assertWater(helper, 9, "With a gap in the upper wall only the lower half holds water");
+		helper.runAfterDelay(40, () -> {
+			assertWater(helper, 9, "And it should stay there");
+			helper.succeed();
+		});
+	}
+
+	private static void tide(GameTestHelper helper, float lattice) {
+		Casting.cast(new Spell(List.of(Symbol.TIDE), Map.of(Symbol.LATTICE, lattice, Symbol.KNOT, -2F), 2, 1, 60, 0, 0),
+			new Origin(helper.getLevel(), (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL), helper.absoluteVec(new Vec3(4.5, 5, 4.5)), new Vec3(0, -1, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), true));
+	}
+
+	private static void assertWater(GameTestHelper helper, int blocks, String message) {
+		long found = BlockPos.betweenClosedStream(0, 0, 0, 8, 7, 8).filter(pos -> helper.getBlockState(pos).is(Blocks.WATER)).count();
+		helper.assertTrue(found == blocks, message + ": " + found + " blocks of water, not " + blocks);
+	}
+
 	@GameTest
 	public void aSpellWithoutACasterChangesNoBlocks(GameTestHelper helper) {
 		BlockPos water = new BlockPos(3, 2, 4);

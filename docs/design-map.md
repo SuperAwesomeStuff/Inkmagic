@@ -17,3 +17,12 @@ The user handed design decisions for the first complete version to the agent bui
 How a drawing is read is [built](systems/reading.md).
 
 - Every drawing stores the version of the symbol set it was read with, so changing a symbol later doesn't change old drawings. The version is stored, but nothing uses it yet.
+
+## Closer to the source
+
+**Idea:** what [the source](research/witch-hat-atelier-magic.md) has and the mod doesn't.
+
+- Objects that always work, and pairs that work while they touch or once they're apart.
+- Marks that hide things, enlarge or shrink them, gather material, or turn it into cloud or ribbon.
+- Ink with something mixed in: longer lasting, see-through or coloured.
+- A page that keeps working for a while instead of going off once.
