@@ -9,7 +9,6 @@ import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Ring;
 import com.superawesomestuff.inkmagic.reading.Stroke;
-import com.superawesomestuff.inkmagic.reading.Symbol;
 import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Forbidden;
 import com.superawesomestuff.inkmagic.spell.Origin;
@@ -301,8 +300,8 @@ public class InkworkEntity extends Entity {
 			closed = List.of();
 		}
 		// While it's being read, it's still taken to say what it said before. Otherwise a ring would be forgotten each time it loads.
-		List<Thresholds.Ring> waiting = closed.stream().filter(spell -> spell.spell.hearts().contains(Symbol.THRESHOLD) && this.scribe != null)
-			.map(spell -> Thresholds.ring(this.getUUID(), this.scribe, spell.spell, this.origin(level, spell.inkwork.ring()))).toList();
+		List<Thresholds.Ring> waiting = closed.stream().filter(spell -> this.scribe != null && Thresholds.leads(level, spell.inkwork))
+			.map(spell -> Thresholds.ring(this.getUUID(), this.scribe, spell.inkwork, this.surface.toWorld(spell.inkwork.ring().centre()), this.surface.out())).toList();
 		if (this.understood && !waiting.equals(this.thresholds)) {
 			this.thresholds = waiting;
 			Thresholds.open(level, this.getUUID(), waiting);
@@ -314,17 +313,23 @@ public class InkworkEntity extends Entity {
 		this.nextCast = level.getGameTime() + TICKS_BETWEEN_CASTS;
 		for (Working spell : closed) {
 			Origin origin = this.origin(level, spell.inkwork.ring());
-			Casting.cast(spell.spell, origin, this.casts % CASTS_BETWEEN_SOUNDS == 0 && !Thresholds.onlyWaits(spell.spell));
-			if (this.isRemoved()) {
-				return; // It went through itself, and burnt.
-			}
+			Casting.cast(spell.spell, origin, this.casts % CASTS_BETWEEN_SOUNDS == 0 && !Thresholds.onlyWaits(spell.spell.hearts()));
 			if (origin.caster() != null) {
 				Copybook.learnFrom(origin.caster(), spell.inkwork);
 				Trials.worked(origin.caster(), spell.inkwork, origin.at());
 			}
 		}
+		for (Thresholds.Ring ring : waiting) {
+			Origin origin = this.origin(level, closed.getFirst().inkwork.ring());
+			if (origin.caster() != null && !this.isRemoved()) {
+				Thresholds.work(ring, origin);
+			}
+		}
+		if (this.isRemoved()) {
+			return; // Someone went through, and it burnt.
+		}
 		this.casts++;
-		this.setWorn(this.worn + (float) closed.stream().filter(spell -> !Thresholds.onlyWaits(spell.spell)).mapToDouble(spell -> TICKS_BETWEEN_CASTS / (20 * spell.spell.seconds())).max().orElse(0));
+		this.setWorn(this.worn + (float) closed.stream().filter(spell -> !Thresholds.onlyWaits(spell.spell.hearts())).mapToDouble(spell -> TICKS_BETWEEN_CASTS / (20 * spell.spell.seconds())).max().orElse(0));
 		if (this.worn >= 1) {
 			this.discard();
 			return;

@@ -149,8 +149,8 @@ public final class Pages {
 			player.sendOverlayMessage(Forbidden.refusal());
 			return false;
 		}
-		List<Component> nowhere = inkworks.stream().filter(inkwork -> !inkwork.unreadable()).map(inkwork -> Spell.of(inkwork, 1))
-			.map(spell -> Thresholds.onlyWaits(spell) ? Optional.ofNullable(Thresholds.refusal(player, spell)) : Optional.<Component>empty()).flatMap(Optional::stream).toList();
+		List<Component> nowhere = inkworks.stream().filter(inkwork -> Thresholds.onlyWaits(inkwork.hearts().stream().map(Inkwork.Sign::symbol).toList()))
+			.map(inkwork -> Optional.ofNullable(Thresholds.refusal(player, inkwork))).flatMap(Optional::stream).toList();
 		if (nowhere.size() == inkworks.stream().filter(inkwork -> !inkwork.unreadable()).count()) {
 			player.sendOverlayMessage(nowhere.getFirst());
 			return false;
@@ -167,6 +167,7 @@ public final class Pages {
 		for (Inkwork inkwork : inkworks) {
 			if (!inkwork.unreadable()) {
 				Casting.cast(Spell.of(inkwork, inkwork.radius() * PageDrawing.BLOCKS), Origin.inHand(player));
+				Thresholds.follow(player, inkwork);
 				Copybook.learnFrom(player, inkwork);
 			}
 		}

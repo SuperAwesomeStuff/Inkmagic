@@ -10,6 +10,7 @@ import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.spell.Casting;
 import com.superawesomestuff.inkmagic.spell.Origin;
 import com.superawesomestuff.inkmagic.spell.Spell;
+import com.superawesomestuff.inkmagic.threshold.Thresholds;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -151,6 +152,7 @@ public final class Charms {
 				if (!inkwork.unreadable()) {
 					Spell spell = Spell.of(inkwork, inkwork.radius() * PageDrawing.BLOCKS);
 					Casting.cast(spell, origin.get());
+					Thresholds.follow(player, inkwork);
 					Copybook.learnFrom(player, inkwork);
 					wear = Math.max(wear, SECONDS_A_TIME / spell.seconds());
 				}

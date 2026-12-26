@@ -3,9 +3,11 @@ package com.superawesomestuff.inkmagic.threshold;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.superawesomestuff.inkmagic.Inkmagic;
+import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.spell.Casting;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import com.superawesomestuff.inkmagic.spell.Origin;
-import com.superawesomestuff.inkmagic.spell.Spell;
 import com.superawesomestuff.inkmagic.surface.InkworkEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -15,7 +17,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -44,21 +45,37 @@ public final class Thresholds {
 	/** How long someone has to crouch, and how long after leaving the ring they still count as standing in it, in ticks. */
 	private static final int CROUCHES_FOR = 20, FORGOTTEN_AFTER = 15;
 	private static final int MOST_FOLLOWERS = 16;
-	/** How far below a ring on a wall or a ceiling to look for a floor, in blocks. */
+	/** How far below a ring on a wall or a ceiling travellers are set down on the floor, in blocks. Further down, they fall. */
 	private static final int LOOKS_DOWN = 3;
+	/** How far from its surface someone still is in the ring, in blocks. */
+	private static final double DEEP = 1;
 
 	/**
 	 * A ring that is closed and waits.
 	 *
 	 * @param address what has to be the same in both rings
 	 */
-	public record Ring(UUID drawing, UUID scribe, String address, Vec3 at, Vec3 out) {
+	public record Ring(UUID drawing, UUID scribe, String address, Vec3 at, Vec3 out, float radius) {
 		public static final Codec<Ring> CODEC = RecordCodecBuilder.create(ring -> ring.group(
 			UUIDUtil.CODEC.fieldOf("drawing").forGetter(Ring::drawing),
 			UUIDUtil.CODEC.fieldOf("scribe").forGetter(Ring::scribe),
 			Codec.STRING.fieldOf("address").forGetter(Ring::address),
 			Vec3.CODEC.fieldOf("at").forGetter(Ring::at),
-			Vec3.CODEC.fieldOf("out").forGetter(Ring::out)).apply(ring, Ring::new));
+			Vec3.CODEC.fieldOf("out").forGetter(Ring::out),
+			Codec.FLOAT.fieldOf("radius").forGetter(Ring::radius)).apply(ring, Ring::new));
+
+		/** Whether any part of something is over the ring, whatever the size or the marks of the spell. */
+		boolean holds(Entity entity) {
+			AABB box = entity.getBoundingBox();
+			Vec3 nearest = new Vec3(Math.clamp(this.at.x, box.minX, box.maxX), Math.clamp(this.at.y, box.minY, box.maxY), Math.clamp(this.at.z, box.minZ, box.maxZ)).subtract(this.at);
+			double away = nearest.dot(this.out);
+			return away > -0.1 && away < DEEP && nearest.subtract(this.out.scale(away)).length() <= this.radius;
+		}
+
+		/** Saving moves ink by a hair, so the place can't be compared exactly. */
+		private boolean isStill(Ring before) {
+			return this.scribe.equals(before.scribe) && this.address.equals(before.address) && this.at.distanceTo(before.at) < 0.5;
+		}
 	}
 
 	/** @param burnt drawings that were used while they weren't loaded, and have to go when they are */
@@ -87,18 +104,27 @@ public final class Thresholds {
 	}
 
 	/** A spell that does nothing until someone goes through. */
-	public static boolean onlyWaits(Spell spell) {
-		return spell.hearts().equals(List.of(Symbol.THRESHOLD));
+	public static boolean onlyWaits(List<Symbol> hearts) {
+		return !hearts.isEmpty() && hearts.stream().allMatch(heart -> heart == Symbol.THRESHOLD);
 	}
 
-	/** The kinds of marks and which way they point. Sizes and numbers of them don't count, because nobody draws a ring twice the same. */
-	public static Ring ring(UUID drawing, UUID scribe, Spell spell, Origin origin) {
-		return new Ring(drawing, scribe, address(spell), origin.at(), origin.out());
+	private static List<Symbol> hearts(Inkwork inkwork) {
+		return inkwork.hearts().stream().map(Inkwork.Sign::symbol).toList();
 	}
 
-	private static String address(Spell spell) {
-		return Stream.concat(spell.hearts().stream().map(Symbol::name),
-			spell.marks().entrySet().stream().filter(mark -> mark.getValue() != 0).map(mark -> (mark.getValue() < 0 ? "-" : "+") + mark.getKey().name())).sorted().collect(Collectors.joining(" "));
+	/** Whether this leads anywhere at all, here and now. */
+	public static boolean leads(ServerLevel level, Inkwork inkwork) {
+		return hearts(inkwork).contains(Symbol.THRESHOLD) && !Forbidden.limits(level, hearts(inkwork));
+	}
+
+	public static Ring ring(UUID drawing, UUID scribe, Inkwork inkwork, Vec3 at, Vec3 out) {
+		return new Ring(drawing, scribe, address(inkwork), at, out, inkwork.ring().radius());
+	}
+
+	/** The kinds of symbols, and which way the marks point. Sizes and numbers don't count, because nobody draws a ring twice the same. */
+	private static String address(Inkwork inkwork) {
+		return Stream.concat(hearts(inkwork).stream().map(Symbol::name),
+			inkwork.marks().stream().map(mark -> (mark.reversed() ? "-" : "+") + mark.symbol().name())).distinct().sorted().collect(Collectors.joining(" "));
 	}
 
 	/** Which rings of a drawing wait now. Tells the scribe of a new one whether it has found its match. */
@@ -113,7 +139,7 @@ public final class Thresholds {
 		all.addAll(rings);
 		level.setAttached(KNOWN, new Known(List.copyOf(all), known.burnt));
 		for (Ring ring : rings) {
-			if (!before.contains(ring) && level.getServer().getPlayerList().getPlayer(ring.scribe) instanceof ServerPlayer scribe) {
+			if (before.stream().noneMatch(ring::isStill) && level.getServer().getPlayerList().getPlayer(ring.scribe) instanceof ServerPlayer scribe) {
 				scribe.sendOverlayMessage(Component.translatable(nearest(level, ring.scribe, ring.address, ring.at, other -> !other.equals(ring)) == null ? "inkmagic.threshold.waits" : "inkmagic.threshold.joined"));
 			}
 		}
@@ -132,37 +158,38 @@ public final class Thresholds {
 	}
 
 	/** Why a page or charm with this spell can't take its caster anywhere, or null if it can. */
-	public static @Nullable Component refusal(ServerPlayer caster, Spell spell) {
-		Ring there = nearest(caster.level(), caster.getUUID(), address(spell), caster.position(), ring -> true);
+	public static @Nullable Component refusal(ServerPlayer caster, Inkwork inkwork) {
+		Ring there = match(caster, inkwork);
 		return there == null ? Component.translatable("inkmagic.threshold.nowhere") : room(caster, caster.level(), there) == null ? Component.translatable("inkmagic.threshold.blocked") : null;
 	}
 
-	/**
-	 * Takes the caster of a page or charm to the ring that matches it. A ring on a block takes whoever crouches in it, and what
-	 * is in there with them.
-	 *
-	 * @param within whether something is in reach
-	 * @param mayTake whether the caster may move it
-	 */
-	public static void cast(Spell spell, Origin origin, ServerPlayer caster, AABB box, Predicate<Entity> within, Predicate<Entity> mayTake) {
-		ServerLevel level = origin.level();
-		String address = address(spell);
-		Ring here = known(level).rings.stream().filter(ring -> !origin.held() && ring.scribe.equals(caster.getUUID()) && ring.address.equals(address) && ring.at.equals(origin.at())).findFirst().orElse(null);
-		Ring there = nearest(level, caster.getUUID(), address, origin.at(), ring -> !ring.equals(here));
-		if (here == null) {
-			if (there != null && take(caster, level, there)) {
-				burn(level, there);
-			}
+	/** Takes the caster of a page or charm, and nobody else, to the ring that matches it. */
+	public static void follow(ServerPlayer caster, Inkwork inkwork) {
+		if (!leads(caster.level(), inkwork) || !caster.isAlive() || caster.isSpectator()) {
 			return;
 		}
-		List<ServerPlayer> crouching = level.getEntitiesOfClass(ServerPlayer.class, box, player -> player.isAlive() && !player.isSpectator() && within.test(player) && hasCrouched(player));
+		Ring there = match(caster, inkwork);
+		if (there != null && take(caster, caster.level(), there)) {
+			burn(caster.level(), there);
+		}
+	}
+
+	private static @Nullable Ring match(ServerPlayer caster, Inkwork inkwork) {
+		return nearest(caster.level(), caster.getUUID(), address(inkwork), caster.position(), ring -> true);
+	}
+
+	/** Takes whoever crouches in a ring on a block to the one that matches it, and what is in there with them. */
+	public static void work(Ring here, Origin origin) {
+		ServerLevel level = origin.level();
+		AABB box = new AABB(here.at, here.at).inflate(here.radius + DEEP);
+		List<ServerPlayer> crouching = level.getEntitiesOfClass(ServerPlayer.class, box, player -> player.isAlive() && !player.isSpectator() && here.holds(player) && hasCrouched(player));
+		Ring there = nearest(level, here.scribe, here.address, here.at, ring -> !ring.equals(here));
 		if (there == null || crouching.isEmpty()) {
 			return;
 		}
 		// Players go only if they ask for it. Creatures and items can't, so the rules for spells decide.
-		List<Entity> going = new ArrayList<>(crouching);
-		level.getEntities((Entity) null, box, entity -> (entity instanceof LivingEntity || entity instanceof ItemEntity) && !(entity instanceof Player)
-			&& !entity.isPassenger() && !entity.isVehicle() && entity.canUsePortal(false) && within.test(entity) && mayTake.test(entity)).stream().limit(MOST_FOLLOWERS).forEach(going::add);
+		List<Entity> following = level.getEntities((Entity) null, box, entity -> (entity instanceof LivingEntity || entity instanceof ItemEntity) && !(entity instanceof Player)
+			&& !entity.isPassenger() && !entity.isVehicle() && entity.canUsePortal(false) && here.holds(entity) && Casting.canTouch(origin, entity)).stream().limit(MOST_FOLLOWERS).toList();
 		boolean gone = false;
 		for (ServerPlayer player : crouching) {
 			gone |= take(player, level, there);
@@ -171,7 +198,7 @@ public final class Thresholds {
 			crouching.forEach(player -> player.sendOverlayMessage(Component.translatable("inkmagic.threshold.blocked")));
 			return;
 		}
-		going.stream().filter(entity -> !(entity instanceof Player)).forEach(entity -> take(entity, level, there));
+		following.forEach(entity -> take(entity, level, there));
 		burn(level, here);
 		burn(level, there);
 	}
@@ -217,28 +244,35 @@ public final class Thresholds {
 		level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_TELEPORT, SoundSource.PLAYERS, 1, 1);
 	}
 
-	/** Where it can stand in front of a ring, or float if there's no floor near. Null if there's no space, or lava. */
+	/** Where it can stand in front of a ring, or fall from if the floor is far. Null if there's no space, or it would end in lava or the void. */
 	private static @Nullable Vec3 room(Entity entity, ServerLevel level, Ring ring) {
 		double out = ring.out.y > 0.5 ? 0.05 : ring.out.y < -0.5 ? entity.getDimensions(Pose.STANDING).height() + 0.05 : entity.getBbWidth() / 2 + 0.05;
-		Vec3 front = ring.at.add(ring.out.scale(out)), floating = null;
+		Vec3 front = ring.at.add(ring.out.scale(out)), first = null, last = null;
 		level.getChunkAt(BlockPos.containing(front));
-		Function<Vec3, AABB> box = at -> entity.getDimensions(Pose.STANDING).makeBoundingBox(at);
-		for (int down = 0; down <= LOOKS_DOWN; down++) {
+		for (int down = 0; front.y - down >= level.getMinY(); down++) {
 			Vec3 at = down == 0 ? front : new Vec3(front.x, Math.ceil(front.y) - down, front.z);
-			if (!level.noCollision(entity, box.apply(at)) || level.getBlockStates(box.apply(at)).anyMatch(state -> state.getFluidState().is(FluidTags.LAVA))) {
-				if (floating != null) {
-					break;
+			AABB box = entity.getDimensions(Pose.STANDING).makeBoundingBox(at);
+			boolean near = down <= LOOKS_DOWN;
+			if (level.getBlockStates(box).anyMatch(state -> state.getFluidState().is(FluidTags.LAVA))) {
+				return null;
+			}
+			if (!level.noCollision(entity, box)) {
+				if (last != null) {
+					return near ? last : first;
+				}
+				// A low ceiling may leave space further down, but not on the other side of a floor.
+				if (!near || !level.noCollision(entity, new AABB(front, at).inflate(0.04))) {
+					return null;
 				}
 				continue;
 			}
-			if (floating == null) {
-				floating = at;
-			}
-			if (!level.noCollision(entity, box.apply(at).move(0, -0.1, 0))) {
-				return at;
+			first = first == null ? at : first;
+			last = at;
+			if (!level.noCollision(entity, box.move(0, -0.1, 0))) {
+				return near ? at : first;
 			}
 		}
-		return floating;
+		return null;
 	}
 
 	/** Takes the whole drawing that a ring is part of. */

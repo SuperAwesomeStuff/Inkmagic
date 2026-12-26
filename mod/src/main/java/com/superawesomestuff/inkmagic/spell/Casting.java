@@ -61,9 +61,9 @@ public final class Casting {
 		// Weakest first: the pause after a hit remembers the last one, so ending on the hardest keeps quick casts from adding up.
 		List<Substance> substances = spell.hearts().stream().map(Substance::of).sorted(Comparator.comparingDouble(substance -> substance.harm)).toList();
 		Vec3 aim = waver(origin.aim(spell), spell.steadiness(), level.getRandom());
-		if (Thresholds.onlyWaits(spell)) {
+		if (Thresholds.onlyWaits(spell.hearts())) {
 			// Its marks are only there to match another ring's.
-			reachOver(spell, substances, origin, loud);
+			show(substances, origin, Reach.of(new Spell(spell.hearts(), Map.of(), spell.power(), 1, spell.seconds(), 0, 0), origin.at(), origin.out()), spell.power(), loud);
 			return;
 		}
 		Reach reach = Reach.of(spell, origin.at(), aim);
@@ -83,12 +83,6 @@ public final class Casting {
 		show(substances, origin, reach, spell.power(), loud);
 	}
 
-	private static void reachOver(Spell spell, List<Substance> substances, Origin origin, boolean loud) {
-		Reach front = Reach.of(new Spell(spell.hearts(), Map.of(), spell.power(), 1, spell.seconds(), 0, 0), origin.at(), origin.out());
-		Forbidden.work(spell, origin, front, Set.of());
-		show(substances, origin, front, spell.power(), loud);
-	}
-
 	/** A ring with nothing in it lets go of its magic at once: a harmless push. */
 	private static void pop(Origin origin) {
 		for (Entity entity : origin.level().getEntities(origin.caster(), AABB.ofSize(origin.at(), 4, 4, 4), entity -> canTouch(origin, entity))) {
@@ -102,7 +96,7 @@ public final class Casting {
 	/**
 	 * Not decorations, which fall off at the slightest push, and not players that the caster couldn't hit by hand.
 	 */
-	static boolean canTouch(Origin origin, Entity entity) {
+	public static boolean canTouch(Origin origin, Entity entity) {
 		if (!entity.isAlive() || entity.isSpectator() || entity instanceof BlockAttachedEntity || entity instanceof ArmorStand) {
 			return false;
 		}
