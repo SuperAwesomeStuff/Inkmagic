@@ -18,4 +18,5 @@ Until something is built, its rules are in the [design map](docs/design-map.md).
 - **Loose leaf:** an item that teaches one symbol its reader hasn't found.
 - **Trial:** one of five advancements that set a goal for magic and leave the method open.
 - **Forbidden heart:** a [heart](docs/systems/forbidden.md) that works on what magic shouldn't touch, and costs its caster more than ink.
+- **Echo:** a block from the past that [Yore](docs/systems/forbidden.md#yore) brought back for a while.
 - **Scorched leaf:** an item that teaches a forbidden heart.

@@ -20,6 +20,7 @@ public enum Symbol {
 	VOLT(Kind.HEART, "0,12 0,2 -7,-3 -7,-12; 0,2 7,-3 7,-12"),
 
 	MARROW(Kind.HEART, true, "-5,-12 5,-4 -5,4 5,12; 5,-12 -5,-4 5,4 -5,12"),
+	YORE(Kind.HEART, true, "-9,-11 9,-11 -9,11 9,11 -9,-11; -12,0 12,0"),
 
 	LANCE(Kind.MARK, "0,-12 0,10 7,10; 0,3 7,3"),
 	BLOOM(Kind.MARK, "0,10 0,-8; -8,-8 -7,-1 0,3 7,-1 8,-8"),

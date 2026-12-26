@@ -203,7 +203,7 @@ public final class Casting {
 	}
 
 	/** Nearest first, so that a spell that runs out of changes leaves the far end undone. */
-	private static List<BlockPos> inside(Reach reach) {
+	static List<BlockPos> inside(Reach reach) {
 		List<BlockPos> inside = new ArrayList<>();
 		AABB box = reach.box();
 		for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()), BlockPos.containing(box.getMaxPosition()))) {
@@ -233,7 +233,7 @@ public final class Casting {
 			case RIME -> Blocks.PACKED_ICE;
 			case VERDURE -> Blocks.MOSS_BLOCK;
 			case GLOW -> Blocks.LIGHT;
-			case EMBER, TIDE, GALE, VOLT, MARROW -> Blocks.AIR;
+			case EMBER, TIDE, GALE, VOLT, MARROW, YORE -> Blocks.AIR;
 		};
 	}
 

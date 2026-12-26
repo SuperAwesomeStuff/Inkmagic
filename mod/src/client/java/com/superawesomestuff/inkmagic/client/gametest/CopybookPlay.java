@@ -5,8 +5,10 @@ import com.superawesomestuff.inkmagic.client.copybook.CopybookScreen;
 import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.reading.Symbol;
+import com.superawesomestuff.inkmagic.spell.Forbidden;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,9 +25,9 @@ final class CopybookPlay {
 	static void play(ClientGameTestContext context, TestServerContext server, String where) {
 		server.runOnServer(s -> {
 			ServerPlayer player = s.getPlayerList().getPlayers().getFirst();
-			ItemStack leaf = new ItemStack(InkItems.SCORCHED_LEAF);
-			player.setItemInHand(InteractionHand.MAIN_HAND, leaf);
-			leaf.use(player.level(), player, InteractionHand.MAIN_HAND);
+			ItemStack leaves = new ItemStack(InkItems.SCORCHED_LEAF, Forbidden.HEARTS.size());
+			player.setItemInHand(InteractionHand.MAIN_HAND, leaves);
+			Forbidden.HEARTS.forEach(heart -> leaves.use(player.level(), player, InteractionHand.MAIN_HAND));
 			player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(InkItems.COPYBOOK));
 		});
 		context.waitTicks(5);
@@ -41,9 +43,12 @@ final class CopybookPlay {
 		context.getInput().resizeWindow(1280, 720);
 		context.waitTicks(3);
 
-		context.clickScreenButton("inkmagic.symbol.marrow");
-		context.waitTicks(3);
-		Pixels.shoot(context, "forbidden-" + where);
+		for (Symbol heart : Forbidden.HEARTS) {
+			String name = heart.name().toLowerCase(Locale.ROOT);
+			context.clickScreenButton("inkmagic.symbol." + name);
+			context.waitTicks(3);
+			Pixels.shoot(context, "forbidden-" + name + "-" + where).shows("the shape to trace", 300, GUIDE).shows("what it does", 1000, TEXT);
+		}
 		context.clickScreenButton("inkmagic.symbol.ember");
 		double[] sheet = context.computeOnClient(minecraft -> {
 			CopybookScreen screen = (CopybookScreen) minecraft.gui.screen();

@@ -1,10 +1,11 @@
 # Forbidden magic
 
-Hearts that work on what magic shouldn't touch. They're drawn and read like any [heart](spells.md), and work for anyone who can draw them. They always cost the caster something other than ink. The code is in `spell/Forbidden.java`.
+Hearts that work on what magic shouldn't touch. They're drawn and read like any [heart](spells.md), and work for anyone who can draw them. They always cost the caster something other than ink. The code is in `spell/Forbidden.java` and `echo/`.
 
 | Heart | Works on | Cost |
 | --- | --- | --- |
 | Marrow | Living creatures and players, but not the undead or the caster | The caster's own health |
+| Yore | Blocks that were lost | The caster's hunger, and what comes back wears off |
 
 ## Marrow
 
@@ -15,6 +16,16 @@ Hearts that work on what magic shouldn't touch. They're drawn and read like any 
 - Armour and absorption don't pay for it. In creative mode it's free.
 - Healing works on every player. Wounding goes by the same PvP and team rules as [other harm](spells.md#who-a-spell-may-touch).
 - When the caster is offline, in another world or a spectator, their drawings move no life.
+
+## Yore
+
+- **Brings back** the solid blocks that were lost where it reaches in the last day, whatever took them: a pickaxe, an explosion, fire or a piston. They come back as *echoes*.
+- **An echo** has the shape and the looks of its block, see-through and the colour of old paper. It holds weight and can be broken at a touch. It drops nothing, can't be pushed, and doesn't count as the material it looks like.
+- **Echoes wear off** after half as long as the same ink would work on a block, so between about 1 and 5 minutes. Tarry changes that. They flicker for 3 seconds first. Another casting in that time renews them, so a drawing that keeps working holds a bridge up.
+- **A real block goes straight into its own echo**, so a wall can be built again along its ghost.
+- Each echo costs a little hunger, about 5 for each point of food or saturation. With nothing left to go hungry with, no more come. In creative mode it's free.
+- Echoes only appear in air, fire and flowing water or lava, and never inside a creature. They follow the rules for [changing blocks](spells.md#what-a-spell-may-change).
+- Blocks that held something, such as chests, don't come back. The world remembers the latest 20,000 losses in each dimension, and forgets them when it's closed.
 
 ## Finding it
 
