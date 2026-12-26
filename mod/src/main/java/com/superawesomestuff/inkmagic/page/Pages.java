@@ -2,6 +2,7 @@ package com.superawesomestuff.inkmagic.page;
 
 import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.Inkmagic;
+import com.superawesomestuff.inkmagic.copybook.Copybook;
 import com.superawesomestuff.inkmagic.reading.Inkwork;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.spell.Casting;
@@ -154,6 +155,7 @@ public final class Pages {
 		for (Inkwork inkwork : inkworks) {
 			if (!inkwork.unreadable()) {
 				Casting.cast(Spell.of(inkwork, inkwork.radius() * PageDrawing.BLOCKS), Origin.inHand(player));
+				Copybook.learnFrom(player, inkwork);
 			}
 		}
 	}

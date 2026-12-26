@@ -1,0 +1,25 @@
+{
+	"parent": "inkmagic:trials/first_ring",
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	},
+	"display": {
+		"icon": {
+			"id": "minecraft:skeleton_skull"
+		},
+		"title": {
+			"translate": "inkmagic.trial.last_blow"
+		},
+		"description": {
+			"translate": "inkmagic.trial.last_blow.goal"
+		},
+		"frame": "goal"
+	},
+	"rewards": {
+		"loot": [
+			"inkmagic:trials/last_blow"
+		]
+	}
+}

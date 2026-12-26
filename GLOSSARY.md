@@ -14,4 +14,6 @@ Until something is built, its rules are in the [design map](docs/design-map.md).
 - **Blot:** ink inside a ring that isn't clearly any symbol.
 - **Neatness:** how round the ring is and how clear the symbols are, from 0 to 1.
 - **Charm:** an item with a drawn page [fixed to it](docs/systems/charms.md).
-- **Copybook:** the in-game book of symbols a player has found.
+- **Copybook:** the in-game book that shows [the symbols a player has found](docs/systems/copybook.md).
+- **Loose leaf:** an item that teaches one symbol its reader hasn't found.
+- **Trial:** one of five advancements that set a goal for magic and leave the method open.

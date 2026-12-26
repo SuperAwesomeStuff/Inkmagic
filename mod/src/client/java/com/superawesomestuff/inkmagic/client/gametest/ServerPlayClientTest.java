@@ -17,6 +17,7 @@ public class ServerPlayClientTest implements FabricClientGameTest {
 			PagePlay.play(context, server, "server");
 			SurfacePlay.play(context, server, "server");
 			CharmPlay.play(context, server, "server");
+			CopybookPlay.play(context, server, "server");
 		}
 	}
 }

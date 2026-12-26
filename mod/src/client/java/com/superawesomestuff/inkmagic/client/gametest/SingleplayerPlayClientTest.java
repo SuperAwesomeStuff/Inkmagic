@@ -15,6 +15,7 @@ public class SingleplayerPlayClientTest implements FabricClientGameTest {
 			PagePlay.play(context, singleplayer.getServer(), "singleplayer");
 			SurfacePlay.play(context, singleplayer.getServer(), "singleplayer");
 			CharmPlay.play(context, singleplayer.getServer(), "singleplayer");
+			CopybookPlay.play(context, singleplayer.getServer(), "singleplayer");
 		}
 	}
 }

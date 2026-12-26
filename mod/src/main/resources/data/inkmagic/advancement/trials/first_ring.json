@@ -1,0 +1,25 @@
+{
+	"parent": "inkmagic:trials/root",
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	},
+	"display": {
+		"icon": {
+			"id": "inkmagic:page"
+		},
+		"title": {
+			"translate": "inkmagic.trial.first_ring"
+		},
+		"description": {
+			"translate": "inkmagic.trial.first_ring.goal"
+		},
+		"frame": "task"
+	},
+	"rewards": {
+		"loot": [
+			"inkmagic:trials/first_ring"
+		]
+	}
+}

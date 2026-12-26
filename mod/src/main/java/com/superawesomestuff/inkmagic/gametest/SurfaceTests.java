@@ -82,6 +82,20 @@ public class SurfaceTests {
 	}
 
 	@GameTest(maxTicks = 600)
+	public void aDrawingAtWorkFarAwayPassesATrial(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
+		whenWorking(helper, only(helper), () -> {
+			helper.assertFalse(CopybookTests.passed(player, "standing_order"), "They're still beside it");
+			player.snapTo(player.position().add(0, 70, 0));
+			helper.succeedWhen(() -> {
+				helper.assertTrue(CopybookTests.passed(player, "standing_order"), "It works while they're 70 blocks away");
+				player.discard();
+			});
+		});
+	}
+
+	@GameTest(maxTicks = 600)
 	public void inkGoesWithTheBlockUnderIt(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		drawAll(helper, player, Drawings.spell(Symbol.GLOW));

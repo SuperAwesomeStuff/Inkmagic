@@ -2,6 +2,8 @@ package com.superawesomestuff.inkmagic;
 
 import com.mojang.serialization.Codec;
 import com.superawesomestuff.inkmagic.charm.Charm;
+import com.superawesomestuff.inkmagic.copybook.CopybookItem;
+import com.superawesomestuff.inkmagic.copybook.LooseLeafItem;
 import com.superawesomestuff.inkmagic.page.PageDrawing;
 import com.superawesomestuff.inkmagic.page.PageItem;
 import java.util.function.Function;
@@ -44,6 +46,9 @@ public final class InkItems {
 	public static final Item PAGE = register("page", PageItem::new, new Item.Properties().stacksTo(16));
 	public static final Item PEN = register("pen", PenItem::new, new Item.Properties().stacksTo(1).component(INK, 0F));
 
+	public static final Item COPYBOOK = register("copybook", CopybookItem::new, new Item.Properties().stacksTo(1));
+	public static final Item LOOSE_LEAF = register("loose_leaf", LooseLeafItem::new, new Item.Properties().stacksTo(16));
+
 	private InkItems() {
 	}
 
@@ -56,6 +61,8 @@ public final class InkItems {
 				out.accept(PAGE);
 				out.accept(INK_BOTTLE);
 				out.accept(OAK_GALL);
+				out.accept(COPYBOOK);
+				out.accept(LOOSE_LEAF);
 			}).build());
 		LootTableEvents.MODIFY.register((key, table, source, registries) -> {
 			if (Blocks.OAK_LEAVES.getLootTable().filter(key::equals).isPresent() && source.isBuiltin()) {

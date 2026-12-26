@@ -18,14 +18,6 @@ How a drawing is read is [built](systems/reading.md).
 
 - Every drawing stores the version of the symbol set it was read with, so changing a symbol later doesn't change old drawings. The version is stored, but nothing uses it yet.
 
-## Learning
-
-**Decided:**
-
-- The *copybook* explains each symbol you've found and shows a faint one to trace. It fills in when you find a loose leaf, or when you draw a symbol by yourself.
-- Practice sheets never cast. They score the ring and each symbol and say what to improve.
-- Five trials, as advancements, each set a goal and leave the method open. They reward copybook leaves and tools, never strength.
-
 ## Forbidden magic
 
 **Decided:** three hearts work on what magic shouldn't touch. They are found only in dangerous places, always cost the caster something, and a game rule turns them off.
