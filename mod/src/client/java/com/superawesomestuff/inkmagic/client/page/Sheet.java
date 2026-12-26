@@ -47,6 +47,10 @@ public final class Sheet {
 		return ink;
 	}
 
+	public boolean isDrawing() {
+		return this.drawing != null;
+	}
+
 	public void undo() {
 		if (!this.strokes.isEmpty()) {
 			this.strokes.removeLast();
@@ -84,7 +88,7 @@ public final class Sheet {
 		}
 		Dot dot = this.onPage(event.x(), event.y());
 		float more = this.drawing.getLast().distanceTo(dot);
-		if (more >= STEP && this.hasInk.test(more / PageDrawing.SIZE) && this.strokes().stream().mapToInt(stroke -> stroke.dots().size()).sum() < InkworkReader.MOST_DOTS_READ) {
+		if (more >= STEP && this.hasInk.test(more / PageDrawing.SIZE) && this.drawing.size() + this.strokes.stream().mapToInt(stroke -> stroke.dots().size()).sum() < InkworkReader.MOST_DOTS_READ) {
 			this.drawing.add(dot);
 		}
 		return true;

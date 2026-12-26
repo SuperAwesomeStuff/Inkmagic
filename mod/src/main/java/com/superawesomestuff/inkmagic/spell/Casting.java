@@ -97,6 +97,9 @@ public final class Casting {
 
 	private static void touch(Spell spell, List<Substance> substances, Origin origin, Reach reach, Vec3 aim, Entity entity, Vec3 middle, boolean soft) {
 		float hush = spell.amount(Symbol.HUSH), force = 0;
+		if (entity instanceof LivingEntity living && origin.caster() != null) {
+			Trials.touched(origin.caster(), living);
+		}
 		boolean hurt = false, sync = entity.syncVelocity;
 		for (Substance substance : substances) {
 			substance.touch(entity, spell.power(), soft);

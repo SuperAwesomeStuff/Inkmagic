@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -30,6 +31,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -101,6 +103,33 @@ public class CopybookTests {
 		zombie.damageCooldownTime = 0;
 		volt(player, zombie.position(), 0);
 		helper.assertTrue(!zombie.isAlive() && passed(player, "last_blow"), "The spell took the last of its health");
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 300)
+	public void aMonsterThatBurnsToDeathCountsToo(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, new Vec3(4.5, 2, 4.5));
+		zombie.setHealth(1.5F);
+		Casting.cast(new Spell(List.of(Symbol.EMBER), Map.of(), 1, 1, 60, 0, 0),
+			new Origin(player.level(), player, zombie.position(), new Vec3(0, 1, 0), new Vec3(1, 0, 0), new Vec3(0, 0, 1), false));
+		helper.assertTrue(zombie.isAlive(), "The spell alone shouldn't kill it, or this proves nothing");
+		helper.succeedWhen(() -> {
+			helper.assertTrue(!zombie.isAlive() && passed(player, "last_blow"), "The fire was the spell's");
+			player.discard();
+		});
+	}
+
+	@GameTest
+	public void wingsWorkUnderARoof(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		player.snapTo(player.position().add(0, 40, 0));
+		BlockPos roof = player.blockPosition().above(10);
+		helper.getLevel().setBlockAndUpdate(roof, Blocks.STONE.defaultBlockState());
+		volt(player, player.position(), 1);
+		helper.getLevel().setBlockAndUpdate(roof, Blocks.AIR.defaultBlockState());
+		helper.assertTrue(passed(player, "borrowed_wings"), "The ground under them counts, not the roof");
 		player.discard();
 		helper.succeed();
 	}

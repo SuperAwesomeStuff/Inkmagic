@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 
 /** A player opens their copybook, picks a symbol and traces it. */
 final class CopybookPlay {
-	private static final Pixels.Colour INK = Pixels.exactly(0x2B2466), GUIDE = Pixels.exactly(0xCDBB8E), GOOD = Pixels.exactly(0x55FF55), ADVICE = Pixels.exactly(0x55FFFF);
+	private static final Pixels.Colour INK = Pixels.exactly(0x2B2466), GUIDE = Pixels.exactly(0xCDBB8E), GOOD = Pixels.exactly(0x55FF55), ADVICE = Pixels.exactly(0x55FFFF), TEXT = Pixels.exactly(0xE8E0CC);
 
 	private CopybookPlay() {
 	}
@@ -26,6 +26,13 @@ final class CopybookPlay {
 		context.waitForScreen(CopybookScreen.class);
 		context.waitTicks(3);
 		Pixels.shoot(context, "copybook-" + where).shows("the ring to trace", 300, GUIDE);
+
+		// The smallest screen the game lays out for. All of the instructions have to fit.
+		context.getInput().resizeWindow(1280, 960);
+		context.waitTicks(3);
+		Pixels.shoot(context, "copybook-small-" + where).shows("the instructions", 2000, TEXT);
+		context.getInput().resizeWindow(1280, 720);
+		context.waitTicks(3);
 
 		context.clickScreenButton("inkmagic.symbol.ember");
 		double[] sheet = context.computeOnClient(minecraft -> {

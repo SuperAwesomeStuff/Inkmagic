@@ -26,7 +26,10 @@ import org.jspecify.annotations.Nullable;
 
 /** The symbols a player has found on the left, a sheet to practise on in the middle, and what it says on the right. */
 public class CopybookScreen extends Screen {
-	private static final int CELL = 20, GAP = 10, TOP = 12, MOST_TEXT = 190, TEXT = 0xFFE8E0CC, SHADE = 0xB01A1510, TITLE = 0xFFFFD37A;
+	private static final int CELL = 20, GAP = 10, TOP = 12, MOST_TEXT = 190, TEXT = 0xFFE8E0CC, SHADE = 0xB01A1510, BETWEEN_LINES = 5, TITLE = 0xFFFFD37A;
+
+	/** Small windows and long remarks shrink the text rather than losing its end. */
+	private static final float SMALLEST = 0.5F;
 
 	private final Set<Symbol> found;
 	/** Practice ink is free, and nothing on this sheet leaves the player's own game. */
@@ -105,7 +108,7 @@ public class CopybookScreen extends Screen {
 	@Override
 	public void tick() {
 		List<Stroke> strokes = this.sheet.strokes();
-		if (this.reading || strokes.equals(this.read)) {
+		if (this.reading || this.sheet.isDrawing() || strokes.equals(this.read)) {
 			return;
 		}
 		this.reading = true;
@@ -125,31 +128,44 @@ public class CopybookScreen extends Screen {
 		super.extractRenderState(graphics);
 		this.sheet.draw(graphics, this.guided ? this.guide() : List.of());
 		graphics.fill(this.textLeft - GAP / 2, TOP - GAP / 2, this.textLeft + this.textWidth + GAP / 2, this.height - GAP / 2, SHADE);
-		int y = TOP;
-		if (this.chosen == null) {
-			y = this.write(graphics, this.title, y, TITLE);
-			if (this.remarks.isEmpty()) {
-				this.write(graphics, Component.translatable("inkmagic.copybook.start"), y, TEXT);
-			}
-		} else if (this.found.contains(this.chosen)) {
-			y = this.write(graphics, Copybook.name(this.chosen), y, TITLE);
-			y = this.write(graphics, Copybook.meaning(this.chosen), y, TEXT);
-		} else {
-			y = this.write(graphics, Component.translatable("inkmagic.copybook.unknown"), y, TITLE);
-			y = this.write(graphics, Component.translatable("inkmagic.copybook.unknown.hint"), y, TEXT);
+		List<Line> lines = this.lines();
+		int room = this.height - TOP - GAP;
+		float scale = 1;
+		while (scale > SMALLEST && this.height(lines, scale) > room) {
+			scale -= 0.25F;
 		}
-		for (Component remark : this.remarks) {
-			y = this.write(graphics, remark, y, TEXT);
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(this.textLeft, TOP);
+		graphics.pose().scale(scale);
+		int y = 0, width = Math.round(this.textWidth / scale);
+		for (Line line : lines) {
+			graphics.textWithWordWrap(this.font, line.text, 0, y, width, line.colour);
+			y += this.font.wordWrapHeight(line.text, width) + BETWEEN_LINES;
 		}
+		graphics.pose().popMatrix();
 	}
 
-	/** Returns where the next text goes. What doesn't fit is left out, and only a sheet full of spells says that much. */
-	private int write(GuiGraphicsExtractor graphics, Component text, int y, int colour) {
-		if (y + this.font.wordWrapHeight(text, this.textWidth) > this.height - GAP) {
-			return this.height;
+	private record Line(Component text, int colour) {
+	}
+
+	private List<Line> lines() {
+		List<Line> lines = new ArrayList<>();
+		if (this.chosen == null) {
+			lines.add(new Line(this.title, TITLE));
+			if (this.remarks.isEmpty()) {
+				lines.add(new Line(Component.translatable("inkmagic.copybook.start"), TEXT));
+			}
+		} else {
+			boolean known = this.found.contains(this.chosen);
+			lines.add(new Line(known ? Copybook.name(this.chosen) : Component.translatable("inkmagic.copybook.unknown"), TITLE));
+			lines.add(new Line(known ? Copybook.meaning(this.chosen) : Component.translatable("inkmagic.copybook.unknown.hint"), TEXT));
 		}
-		graphics.textWithWordWrap(this.font, text, this.textLeft, y, this.textWidth, colour);
-		return y + this.font.wordWrapHeight(text, this.textWidth) + 5;
+		this.remarks.forEach(remark -> lines.add(new Line(remark, TEXT)));
+		return lines;
+	}
+
+	private float height(List<Line> lines, float scale) {
+		return scale * lines.stream().mapToInt(line -> this.font.wordWrapHeight(line.text, Math.round(this.textWidth / scale)) + BETWEEN_LINES).sum();
 	}
 
 	/** A ring with the chosen symbol where it belongs: a heart in the middle, and a mark above it that points out. */

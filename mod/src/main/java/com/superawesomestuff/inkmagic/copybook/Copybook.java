@@ -51,9 +51,11 @@ public final class Copybook {
 	}
 
 	public static void register() {
+		Trials.register();
 		LootTableEvents.MODIFY.register((key, table, source, registries) -> {
+			// Not only the built-in tables: vanilla's own experiments come as data packs that replace some of these.
 			String path = key.identifier().getPath();
-			if (source.isBuiltin() && path.startsWith("chests/") && OLD_CHESTS.contains(path.substring("chests/".length()))) {
+			if (path.startsWith("chests/") && OLD_CHESTS.contains(path.substring("chests/".length()))) {
 				table.withPool(LootPool.lootPool().add(LootItem.lootTableItem(InkItems.LOOSE_LEAF)).when(LootItemRandomChanceCondition.randomChance(LEAF_CHANCE)));
 			}
 		});
