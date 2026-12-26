@@ -30,6 +30,7 @@
 			"com.superawesomestuff.inkmagic.gametest.SurfaceTests",
 			"com.superawesomestuff.inkmagic.gametest.CharmTests",
 			"com.superawesomestuff.inkmagic.gametest.CopybookTests",
+			"com.superawesomestuff.inkmagic.gametest.EchoTests",
 			"com.superawesomestuff.inkmagic.gametest.ForbiddenTests"
 		]
 	},

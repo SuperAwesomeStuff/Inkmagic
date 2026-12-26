@@ -3,7 +3,9 @@
 	"package": "com.superawesomestuff.inkmagic.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"LastHurtAccessor"
+		"ExhaustionAccessor",
+		"LastHurtAccessor",
+		"LevelChunkMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

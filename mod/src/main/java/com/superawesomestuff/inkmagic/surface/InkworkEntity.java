@@ -77,6 +77,8 @@ public class InkworkEntity extends Entity {
 	private int casts;
 	/** Its scribe has been told that too many of their drawings are at work. */
 	private boolean refused;
+	/** Whether its scribe has just drawn, and wants to know what is wrong with it. */
+	private boolean asked;
 	/** The ink has changed since players were last sent it, and since it was last read. */
 	private boolean unsent = true, unread = true;
 
@@ -89,6 +91,7 @@ public class InkworkEntity extends Entity {
 		InkworkEntity inkwork = new InkworkEntity(Surfaces.INKWORK, level);
 		inkwork.surface = surface;
 		inkwork.scribe = scribe.getUUID();
+		inkwork.asked = true;
 		inkwork.strokes = List.of(stroke);
 		inkwork.setPos(surface.toWorld(new Dot(0.5F, 0.5F)));
 		return inkwork;
@@ -177,6 +180,7 @@ public class InkworkEntity extends Entity {
 		this.setWorn(used / InkStrokes.length(strokes));
 		this.entityData.set(WAXED, waxed);
 		this.scribe = scribe.getUUID();
+		this.asked = true;
 		this.setStrokes(strokes);
 	}
 
@@ -271,7 +275,8 @@ public class InkworkEntity extends Entity {
 	/** What the ink said when it was read. It may have changed since, and then it's read again. */
 	void understand(List<Stroke> read, List<Inkwork> inkworks) {
 		if (read == this.strokes) {
-			ServerPlayer player = this.level() instanceof ServerLevel level && this.scribe != null ? level.getServer().getPlayerList().getPlayer(this.scribe) : null;
+			ServerPlayer player = this.asked && this.level() instanceof ServerLevel level && this.scribe != null ? level.getServer().getPlayerList().getPlayer(this.scribe) : null;
+			this.asked = false;
 			if (player != null && inkworks.stream().anyMatch(inkwork -> inkwork.closed() && inkwork.unreadable())) {
 				player.sendOverlayMessage(Component.translatable("inkmagic.unreadable"));
 			}

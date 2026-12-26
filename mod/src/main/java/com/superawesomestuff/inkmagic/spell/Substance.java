@@ -160,8 +160,9 @@ enum Substance {
 			return sources.source(DamageTypes.LIGHTNING_BOLT, by);
 		}
 	},
-	/** What it does is in {@link Forbidden}. */
-	MARROW(Symbol.MARROW, 0xD1495B, ParticleTypes.CRIMSON_SPORE, SoundEvents.WARDEN_HEARTBEAT, 0, 0);
+	/** What the forbidden ones do is in {@link Forbidden}. */
+	MARROW(Symbol.MARROW, 0xD1495B, ParticleTypes.CRIMSON_SPORE, SoundEvents.WARDEN_HEARTBEAT, 0, 0),
+	YORE(Symbol.YORE, 0xE3B873, ParticleTypes.WAX_ON, SoundEvents.BELL_RESONATE, 0, 0);
 
 	/** In the no_knockback tag, because a spell does its own pushing. */
 	private static final ResourceKey<DamageType> SPELL = ResourceKey.create(Registries.DAMAGE_TYPE, Inkmagic.id("spell"));

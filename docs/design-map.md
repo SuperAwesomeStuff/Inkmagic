@@ -20,9 +20,8 @@ How a drawing is read is [built](systems/reading.md).
 
 ## Forbidden magic
 
-**Decided:** two more [forbidden hearts](systems/forbidden.md), after the same rules as Marrow.
+**Decided:** one more [forbidden heart](systems/forbidden.md), after the same rules as the others.
 
 | Heart | Works on | Cost |
 | --- | --- | --- |
-| Yore | The recent past: puts blocks back as they were | The caster's hunger, and it wears off |
 | Threshold | Distance: joins two matching rings | Both rings burn away after use |

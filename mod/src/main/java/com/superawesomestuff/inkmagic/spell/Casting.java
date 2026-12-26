@@ -29,7 +29,8 @@ import net.minecraft.world.phys.Vec3;
 /** Makes a spell happen once. Marks decide where it reaches and how it moves things, and hearts what it does to them. */
 public final class Casting {
 	/** How many blocks one casting may look at and change. */
-	private static final int MOST_LOOKED_AT = 4000, MOST_CHANGED = 48;
+	static final int MOST_LOOKED_AT = 4000;
+	private static final int MOST_CHANGED = 48;
 	/** A beam shows from this far out, or its start would cover the caster's whole screen. */
 	private static final double CLEAR_VIEW = 2;
 	private static final double MOST_WAVER = Math.toRadians(35);
@@ -203,7 +204,7 @@ public final class Casting {
 	}
 
 	/** Nearest first, so that a spell that runs out of changes leaves the far end undone. */
-	private static List<BlockPos> inside(Reach reach) {
+	static List<BlockPos> inside(Reach reach) {
 		List<BlockPos> inside = new ArrayList<>();
 		AABB box = reach.box();
 		for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.getMinPosition()), BlockPos.containing(box.getMaxPosition()))) {
@@ -233,7 +234,7 @@ public final class Casting {
 			case RIME -> Blocks.PACKED_ICE;
 			case VERDURE -> Blocks.MOSS_BLOCK;
 			case GLOW -> Blocks.LIGHT;
-			case EMBER, TIDE, GALE, VOLT, MARROW -> Blocks.AIR;
+			case EMBER, TIDE, GALE, VOLT, MARROW, YORE -> Blocks.AIR;
 		};
 	}
 

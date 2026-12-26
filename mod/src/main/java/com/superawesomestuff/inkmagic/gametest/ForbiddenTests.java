@@ -96,6 +96,20 @@ public class ForbiddenTests {
 		helper.succeed();
 	}
 
+	/** A totem gives new health, which isn't a reason to get the price back. */
+	@GameTest
+	public void harshMarrowCostsWhatATotemMadeUpFor(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
+		pig.setHealth(4);
+		pig.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+		cast(helper, player, Symbol.MARROW, -1);
+		helper.assertTrue(pig.isAlive() && pig.getOffhandItem().isEmpty(), "The totem should have saved it");
+		helper.assertTrue(player.getHealth() == 18, "Four health of the pig's should cost two, and the player has " + player.getHealth());
+		player.discard();
+		helper.succeed();
+	}
+
 	/** Several drawings that reach the same creature don't add up for ordinary hearts either. */
 	@GameTest
 	public void quickCastsWithMarrowDontAddUp(GameTestHelper helper) {
