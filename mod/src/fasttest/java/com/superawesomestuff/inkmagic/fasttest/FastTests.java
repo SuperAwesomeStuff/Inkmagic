@@ -95,11 +95,16 @@ public final class FastTests {
 			return tests;
 		}
 		Set<String> named = Set.of(names.split(","));
-		var split = tests.stream().collect(Collectors.partitioningBy(test -> named.contains(test.getDefinition().replaceFirst(".*\\.", ""))));
-		if (split.get(true).size() != named.size() || split.get(only != null).isEmpty()) {
+		var split = tests.stream().collect(Collectors.partitioningBy(test -> named.contains(name(test))));
+		// Another mod beside ours may have a test of the same name, and then both run.
+		if (split.get(true).stream().map(FastTests::name).distinct().count() != named.size() || split.get(only != null).isEmpty()) {
 			throw new IllegalArgumentException("Some of these client tests don't exist, or there's nothing to run: " + names);
 		}
 		return split.get(only != null);
+	}
+
+	private static String name(EntrypointContainer<FabricClientGameTest> test) {
+		return test.getDefinition().replaceFirst(".*\\.", "");
 	}
 
 	/** Chunk sections other threads are building right now. They have left the queue that hasRenderedAllSections looks at. */

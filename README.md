@@ -38,6 +38,7 @@ cd mod
 git config inkmagic.testHost <user@host>   # once per clone; stays on your machine
 tools/clienttest.sh                         # every test
 tools/clienttest.sh ServerPlayClientTest    # only the tests you name
+BESIDE=<other mod.jar> tools/clienttest.sh SingleplayerPlayClientTest,ServerPlayClientTest    # with another mod in the same game
 ```
 
 The client tests run as fast as the machine allows instead of in real time, and the game window stays blank. The code for that is in `mod/src/fasttest/`, which only `runClientGametest` loads.

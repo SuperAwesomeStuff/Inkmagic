@@ -13,7 +13,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** Drawings that light up in the air as they're cast. They grow, drift away from the caster and fade. */
 public final class Flares {
@@ -21,10 +23,11 @@ public final class Flares {
 	private static final float GROWS = 0.6F;
 	/** Next to a line on a block. */
 	private static final float WIDTH = 0.15F;
-	/** In blocks. */
-	private static final float DRIFTS = 0.5F;
+	/** In blocks. Any further and the flare of a tool would sink into the wall it digs. */
+	private static final float DRIFTS = 0.15F;
 	private static final List<Lit> LIT = new ArrayList<>();
 	private static long tick;
+	private static @Nullable ClientLevel level;
 
 	/** @param strokes in blocks from the middle of the page */
 	private record Lit(Flare flare, List<Stroke> strokes, long since) {
@@ -36,7 +39,8 @@ public final class Flares {
 	public static void register() {
 		ClientPlayNetworking.registerGlobalReceiver(Flare.TYPE, (flare, context) -> LIT.add(new Lit(flare, inBlocks(flare.drawing().strokes()), tick)));
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
-			if (minecraft.level == null) {
+			if (minecraft.level != level) {
+				level = minecraft.level;
 				LIT.clear();
 			} else if (!minecraft.isPaused()) {
 				tick++;

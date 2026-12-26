@@ -41,9 +41,9 @@ import org.jspecify.annotations.Nullable;
 
 /** Pages fixed to items. A page is kept with its ring open, and the item closes it for a moment whenever it does its job. */
 public final class Charms {
-	/** Other mods' tools can break many blocks at once, and nobody jumps faster. */
 	/** Seen from further away than a page in the hand. */
 	private static final float FLARE_SIZE = 2;
+	/** Other mods' tools can break many blocks at once, and nobody jumps faster. */
 	private static final int TICKS_BETWEEN = 5;
 	/** On a block a spell acts for as long as its ink lasts. On an item, each time counts as this much of that. */
 	private static final float SECONDS_A_TIME = 5;
@@ -118,7 +118,7 @@ public final class Charms {
 	/** A drawing that faces {@code out}, turned so that its right is the player's right. */
 	private static Origin facing(ServerPlayer player, Vec3 at, Vec3 out, boolean held) {
 		Vec3 right = Vec3.directionFromRotation(0, player.getYRot() + 90);
-		return new Origin(player.level(), player, at, out, right, out.y > 0.99 ? Vec3.directionFromRotation(0, player.getYRot()).scale(-1) : out.cross(right).normalize(), held);
+		return new Origin(player.level(), player, at, out, right, held ? out.cross(right).normalize() : Vec3.directionFromRotation(0, player.getYRot()).scale(-1), held);
 	}
 
 	/** @param origin worked out when the spell is cast, because a falling player would have left it behind by then */

@@ -4,6 +4,7 @@
 #   tools/clienttest.sh                    every test
 #   tools/clienttest.sh ServerPlayClientTest    only the tests you name. Each argument gets a game of its own, side by side;
 #                                          join tests with commas to share one
+#   BESIDE=<other mod.jar> tools/clienttest.sh ...    with another mod in the same game. A name picks its tests too
 #
 # Copies mod/ as it is now, uncommitted changes included, runs the client game tests there in a container with a virtual
 # display, and copies screenshots and logs back to mod/build/clientgametest. Fails if any test fails.
@@ -93,6 +94,7 @@ java_options=(-XX:TieredStopAtLevel=1 -XX:+UseParallelGC -Xms2g -Xmx2g -Xmn1400m
 run_game() {
 	local dir="build/clientgametest/$1" start=$SECONDS code=0
 	mkdir -p "$dir"
+	if [ -d /mod/beside ]; then cp -r /mod/beside "$dir/mods"; fi
 	echo "eula=true" > "$dir/eula.txt"
 	# Its own temporary folder: games unpack native libraries there, and Java crashes on one that's still being written.
 	mkdir "/tmp/$1"
@@ -140,6 +142,13 @@ REMOTE
 OUT="$REPO/mod/build/clientgametest"
 rm -rf "$OUT/screenshots" "$OUT/logs" "$OUT/passed"
 mkdir -p "$OUT"
+
+# Travels with mod/, like everything else that isn't ignored.
+if [ -n "${BESIDE:-}" ]; then
+	trap 'rm -rf "$REPO/mod/beside"' EXIT
+	mkdir -p "$REPO/mod/beside"
+	cp "$BESIDE" "$REPO/mod/beside/"
+fi
 
 echo "Running the client game tests on the test host (run $RUN)"
 code=0
