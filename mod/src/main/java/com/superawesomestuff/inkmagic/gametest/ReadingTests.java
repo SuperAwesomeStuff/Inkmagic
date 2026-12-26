@@ -161,6 +161,107 @@ public class ReadingTests {
 		helper.succeed();
 	}
 
+	@GameTest
+	public void aLineBetweenRingsMakesThemOneSpell(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>(Drawings.spell(Symbol.EMBER, Drawings.Mark.out(Symbol.LANCE)));
+		for (Stroke stroke : Drawings.spell(Symbol.TIDE, Drawings.Mark.out(Symbol.LOFT))) {
+			strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(250 + dot.x() / 2, 50 + dot.y() / 2)).toList()));
+		}
+		helper.assertTrue(InkworkReader.read(strokes).size() == 2, "Without a line they are two spells");
+		strokes.add(new Stroke(List.of(new Dot(201, 100), new Dot(225, 103), new Dot(251, 100))));
+		List<Inkwork> inkworks = InkworkReader.read(strokes);
+		Inkwork both = inkworks.getFirst();
+		helper.assertTrue(inkworks.size() == 1 && both.hearts().size() == 2 && both.marks().size() == 2 && both.blots().isEmpty() && both.closed(), "Read " + inkworks);
+		helper.assertTrue(Math.abs(both.radius() - Math.hypot(100, 50)) < 2, "It should be as big as both rings together, not " + both.radius());
+		strokes.set(0, ring(0.4).getFirst());
+		helper.assertTrue(!InkworkReader.read(strokes).getFirst().closed(), "One open ring should keep the other waiting");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void ringsJoinAcrossAnyGap(GameTestHelper helper) {
+		for (int[] line : new int[][] {{3, 0, 0}, {10, 0, 0}, {19, 0, 0}, {21, 0, 0}, {60, 0, 0}, {5, 20, 2}, {5, 2, 20}, {10, 20, 0}, {60, -10, -10}}) {
+			int gap = line[0];
+			List<Stroke> strokes = new ArrayList<>(Drawings.spell(Symbol.EMBER));
+			for (Stroke stroke : Drawings.spell(Symbol.TIDE)) {
+				strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(200 + gap + dot.x(), dot.y())).toList()));
+			}
+			strokes.add(new Stroke(List.of(new Dot(200 - line[1], 100), new Dot(200 + gap + line[2], 100))));
+			helper.assertTrue(InkworkReader.read(strokes).size() == 1, "A line should join rings " + gap + " apart when it overshoots by " + line[1] + " and " + line[2]);
+		}
+		helper.succeed();
+	}
+
+	/** Wherever each ring starts, and however many strokes it has. */
+	@GameTest
+	public void closeRingsWithoutALineStayApart(GameTestHelper helper) {
+		for (int gap : new int[] {3, 10, 20, 40}) {
+			for (int start = 0; start < 24; start++) {
+				for (int pieces : new int[] {1, 2, 4}) {
+					List<Stroke> strokes = new ArrayList<>();
+					for (int side : new int[] {0, 1}) {
+						List<Stroke> one = new ArrayList<>(symbol(side == 0 ? Symbol.EMBER : Symbol.TIDE, 0, 0, 0.5, 0));
+						for (int i = 0; i < pieces; i++) {
+							double from = Math.TAU * (start / 24.0 + (double) i / pieces);
+							one.add(arc(from, from + Math.TAU / pieces + 0.05, 100.5));
+						}
+						one.forEach(stroke -> strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(side * (200 + gap) + dot.x(), dot.y())).toList())));
+					}
+					helper.assertTrue(InkworkReader.read(strokes).size() == 2, "Rings " + gap + " apart in " + pieces + " pieces, started at " + start + ", became one");
+					strokes.add(new Stroke(List.of(new Dot(200 + gap / 2F, 100), new Dot(200 + gap / 2F, 100))));
+					helper.assertTrue(InkworkReader.read(strokes).size() == 2, "A dot between rings " + gap + " apart joined them");
+				}
+			}
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void fourRingsInEachOfTwoRingsAreRead(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>();
+		for (int side : new int[] {0, 1}) {
+			strokes.add(new Stroke(arc(0, Math.TAU).dots().stream().map(dot -> new Dot(side * 300 + dot.x(), dot.y())).toList()));
+			for (int i = 0; i < 4; i++) {
+				double x = 100 + 300 * side + 55 * Math.cos(i * Math.PI / 2 + 0.7), y = 100 + 55 * Math.sin(i * Math.PI / 2 + 0.7);
+				Drawings.spell(Symbol.values()[i]).forEach(stroke -> strokes.add(new Stroke(stroke.dots().stream()
+					.map(dot -> new Dot((float) (x + (dot.x() - 100) * 0.33), (float) (y + (dot.y() - 100) * 0.33))).toList())));
+			}
+		}
+		List<Inkwork> inkworks = InkworkReader.read(strokes);
+		helper.assertTrue(inkworks.size() == 2 && inkworks.stream().allMatch(inkwork -> inkwork.hearts().size() == 4 && inkwork.blots().isEmpty()), "Read " + inkworks);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void everyRingInARingIsRead(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>(ring(0));
+		for (int side : new int[] {0, 1}) {
+			for (Stroke stroke : Drawings.spell(side == 0 ? Symbol.EMBER : Symbol.TIDE)) {
+				strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(15 + 90 * side + dot.x() * 0.4F, 60 + dot.y() * 0.4F)).toList()));
+			}
+		}
+		Inkwork inkwork = InkworkReader.read(strokes).getFirst();
+		helper.assertTrue(inkwork.hearts().size() == 2 && inkwork.blots().isEmpty() && inkwork.rings().size() == 3, "Read " + inkwork);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aRingInARingAddsItsSymbols(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>(ring(0));
+		for (Stroke stroke : Drawings.spell(Symbol.EMBER, Drawings.Mark.out(Symbol.LANCE), Drawings.Mark.in(Symbol.LOFT))) {
+			strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(55 + dot.x() * 0.45F, 55 + dot.y() * 0.45F)).toList()));
+		}
+		strokes.addAll(symbol(Symbol.BLOOM, 0, -0.75, 0.3, 0));
+		List<Inkwork> inkworks = InkworkReader.read(strokes);
+		Inkwork inkwork = inkworks.getFirst();
+		helper.assertTrue(inkworks.size() == 1 && inkwork.hearts().size() == 1 && inkwork.marks().size() == 3 && inkwork.blots().isEmpty() && inkwork.closed(), "Read " + inkworks);
+		helper.assertTrue(inkwork.marks().stream().filter(Inkwork.Sign::reversed).count() == 1, "Only Loft points at the heart: " + inkwork.marks());
+		helper.assertTrue(Math.abs(inkwork.radius() - 100) < 1, "The outer ring sets the size, not " + inkwork.radius());
+		strokes.set(0, ring(0.4).getFirst());
+		helper.assertTrue(InkworkReader.read(strokes).size() == 1 && !InkworkReader.read(strokes).getFirst().closed(), "The inner ring should wait for the outer one");
+		helper.succeed();
+	}
+
 	/** On a block, an empty ring pops as soon as it's closed, so a heart drawn before its ring mustn't look like one. */
 	@GameTest
 	public void noSymbolAloneIsARing(GameTestHelper helper) {

@@ -18,18 +18,6 @@ How a drawing is read is [built](systems/reading.md).
 
 - Every drawing stores the version of the symbol set it was read with, so changing a symbol later doesn't change old drawings. The version is stored, but nothing uses it yet.
 
-## Symbols
-
-The eight hearts and eight marks are [built](systems/spells.md).
-
-**Decided:** a mix of hearts also does what its substances do to each other, such as ember and tide making steam. Now each heart only does its own part.
-
-## Casting
-
-**Decided:**
-
-- **Joined rings.** A line between two rings makes them work as one spell with both strengths. A ring inside another waits for the outer one, and the marks between them act on it.
-
 ## Charms
 
 **Decided:** a page fixed to an item makes a *charm*. Its spell runs when the item does its usual job: boots when you jump in mid-air, a tool when it breaks a block, a shield when it blocks. The ink on a charm wears out and can be redrawn.

@@ -74,7 +74,7 @@ public final class Pages {
 		}
 		player.level().playSound(null, player, SoundEvents.INK_SAC_USE, SoundSource.PLAYERS, 0.5F, 1.4F);
 		// Closing the ring casts the spell, so a page saved with a whole ring goes off at once.
-		read(player, after, inkworks -> cast(player, drawn, inkworks.stream().filter(inkwork -> inkwork.ring().closed()).toList()));
+		read(player, after, inkworks -> cast(player, drawn, inkworks.stream().filter(inkwork -> inkwork.closed()).toList()));
 	}
 
 	/** Draws the last of every ring and lets the spells go. */
@@ -126,7 +126,7 @@ public final class Pages {
 		}
 		page.shrink(1);
 		for (Inkwork inkwork : spells) {
-			Casting.cast(Spell.of(inkwork, inkwork.ring().radius() * PageDrawing.BLOCKS), Origin.inHand(player));
+			Casting.cast(Spell.of(inkwork, inkwork.radius() * PageDrawing.BLOCKS), Origin.inHand(player));
 		}
 	}
 }

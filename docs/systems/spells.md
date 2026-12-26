@@ -10,14 +10,14 @@ A *heart* sets what the magic does to whatever it reaches. Two or more hearts in
 
 | Heart | Creatures | Blocks |
 | --- | --- | --- |
-| Ember | Burns, thaws | Lights fires, melts ice and snow |
-| Tide | Puts out, pushes | Puts out fire, wets farmland, hardens lava |
+| Ember | Burns, thaws | Lights fires, melts ice and snow, dries mud and sponges, bakes clay and packed mud |
+| Tide | Puts out, pushes | Puts out fire, wets farmland, hardens lava, softens packed mud |
 | Loam | Hurts, slows | Breaks blocks with a reversed Knot |
 | Gale | Pushes hard, stops a fall from hurting | Blows out fire |
 | Glow | Outlines | Leaves light with a Lattice |
 | Rime | Freezes, puts out | Freezes water, puts out fire |
 | Verdure | Nothing | Grows plants |
-| Volt | Hurts most | Nothing |
+| Volt | Hurts most | Melts sand into glass |
 
 ## Marks
 
@@ -31,6 +31,8 @@ A *heart* sets what the magic does to whatever it reaches. Two or more hearts in
 | Tarry | Twice as long, 15% weaker | Half as long, stronger |
 | Hush | No harm, slowing, fire or breaking, and half the push | Up to a quarter more harm for each |
 | Lattice | Fills the reach with a solid: packed mud, packed ice, moss or light | Breaks that solid |
+
+A lattice is built by the first heart in the table above that has a solid. The other hearts in the spell then work on it as they would on a block in the world: ember bakes packed mud into terracotta, and tide softens it into mud.
 
 Several of the same mark add up, to at most six.
 
