@@ -8,7 +8,7 @@ import com.superawesomestuff.inkmagic.echo.Past;
 import com.superawesomestuff.inkmagic.mixin.ExhaustionAccessor;
 import com.superawesomestuff.inkmagic.mixin.LastHurtAccessor;
 import com.superawesomestuff.inkmagic.reading.Symbol;
-import com.superawesomestuff.inkmagic.surface.InkworkEntity;
+import com.superawesomestuff.inkmagic.surface.Surfaces;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -93,15 +93,15 @@ public final class Forbidden {
 		float left = caster.hasInfiniteMaterials() ? Float.MAX_VALUE
 			: Math.min(MOST_EXHAUSTION, (food.getFoodLevel() + food.getSaturationLevel()) * EXHAUSTION_FOR_A_POINT) - ((ExhaustionAccessor) food).inkmagic$getExhaustion();
 		int ticks = Math.round(20 * spell.seconds() * ECHO_LASTS);
-		List<AABB> inked = level.getEntitiesOfClass(InkworkEntity.class, reach.box()).stream().map(Entity::getBoundingBox).toList();
+		List<AABB> inked = Surfaces.inkNear(level, reach.box());
 		for (BlockPos pos : Casting.inside(reach).stream().limit(Casting.MOST_LOOKED_AT).toList()) {
 			if (left < ECHO_COSTS) {
 				return;
 			}
 			BlockState now = level.getBlockState(pos), past = level.getBlockEntity(pos) instanceof EchoEntity echo ? echo.past() : Past.at(level, pos);
-			// An echo would wipe a drawing for good, and stop this one.
+			// A new echo would wipe a drawing for good, or stop this one. One that is already there may have been drawn on.
 			AABB space = new AABB(pos).deflate(0.01);
-			if (past == null || !hasRoom(now) || inked.stream().anyMatch(space::intersects) || !level.isUnobstructed(null, past.getCollisionShape(level, pos).move(pos))) {
+			if (past == null || !hasRoom(now) || !now.is(EchoBlock.ECHO) && inked.stream().anyMatch(space::intersects) || !level.isUnobstructed(null, past.getCollisionShape(level, pos).move(pos))) {
 				continue;
 			}
 			// An echo that is about to wear off counts as the gap that it fills.

@@ -23,9 +23,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
 import org.jspecify.annotations.Nullable;
 
 /** The block that used to be there, see-through and in the colour of old paper. */
@@ -64,7 +64,7 @@ public class EchoRenderer implements BlockEntityRenderer<EchoEntity, EchoRendere
 			for (Direction side : Direction.values()) {
 				// Without this, the sides between two echoes would show through both.
 				BlockPos beside = pos.relative(side);
-				if (!(level.getBlockEntity(beside) instanceof EchoEntity other) || !Block.isFaceFull(other.past().getShape(level, beside), side.getOpposite())) {
+				if (!(level.getBlockEntity(beside) instanceof EchoEntity other) || !Shapes.blockOccludes(past.getShape(level, pos), other.past().getShape(level, beside), side)) {
 					add(part.getQuads(side), level, pos, past, strength, state);
 				}
 			}

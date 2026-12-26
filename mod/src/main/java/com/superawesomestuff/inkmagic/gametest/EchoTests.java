@@ -16,7 +16,9 @@ import java.util.Map;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
@@ -29,6 +31,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -175,9 +178,7 @@ public class EchoTests {
 		helper.setBlock(HERE.below(), Blocks.STONE);
 		lose(helper, HERE, Blocks.STONE);
 		lose(helper, HERE.east(), Blocks.STONE);
-		ItemStack pen = new ItemStack(InkItems.PEN);
-		pen.set(InkItems.INK, InkItems.FULL_PEN);
-		player.setItemInHand(InteractionHand.MAIN_HAND, pen);
+		player.setItemInHand(InteractionHand.MAIN_HAND, pen());
 		Surfaces.draw(player, new Surface(helper.absolutePos(HERE.below()), Direction.UP), new Stroke(List.of(new Dot(0.3F, 0.3F), new Dot(0.7F, 0.7F))), false);
 		helper.assertEntityPresent(Surfaces.INKWORK);
 		Casting.cast(new Spell(List.of(Symbol.YORE), Map.of(), 2, 1, 60, 0, 0), Origin.inHand(player));
@@ -185,6 +186,54 @@ public class EchoTests {
 		helper.assertBlockPresent(EchoBlock.ECHO, HERE.east());
 		player.discard();
 		helper.succeed();
+	}
+
+	/** The game files a drawing under the block it was started on, which can be in another section of the world than the rest. */
+	@GameTest
+	public void echoesDontCoverDrawingsThatStartFarAway(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		ServerLevel level = helper.getLevel();
+		BlockPos here = helper.absolutePos(HERE);
+		int border = SectionPos.sectionToBlockCoord(SectionPos.blockToSectionCoord(here.getY()) + 1);
+		BlockPos start = here.atY(border).south(), low = here.atY(border - 2);
+		List<BlockPos> wall = BlockPos.betweenClosedStream(start, start.atY(border - 3)).map(BlockPos::immutable).toList();
+		wall.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState()));
+		for (BlockPos pos : List.of(low, low.north())) {
+			level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+			level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+		}
+		player.snapTo(low.getX() + 0.5, low.getY() + 0.5 - player.getEyeHeight(), low.getZ() - 1.3, 0, 0);
+		player.setItemInHand(InteractionHand.MAIN_HAND, pen());
+		Surfaces.draw(player, new Surface(start, Direction.NORTH), new Stroke(List.of(new Dot(0.5F, 0.5F), new Dot(0.5F, 2.5F))), false);
+		helper.assertTrue(Surfaces.inkNear(level, new AABB(low)).size() == 1, "The line should be drawn");
+		cast(player, 60);
+		helper.assertTrue(level.getBlockState(low.north()).is(EchoBlock.ECHO), "The spell should reach the wall");
+		helper.assertTrue(level.getBlockState(low).isAir(), "There shouldn't be an echo over the line");
+		wall.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+		level.setBlockAndUpdate(low.north(), Blocks.AIR.defaultBlockState());
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 200)
+	public void anEchoThatWasDrawnOnIsRenewed(GameTestHelper helper) {
+		ServerPlayer player = player(helper);
+		EchoBlock.place(helper.getLevel(), helper.absolutePos(HERE), Blocks.STONE.defaultBlockState(), 80);
+		player.setItemInHand(InteractionHand.MAIN_HAND, pen());
+		Surfaces.draw(player, new Surface(helper.absolutePos(HERE), Direction.NORTH), new Stroke(List.of(new Dot(0.3F, 0.3F), new Dot(0.7F, 0.7F))), false);
+		helper.assertEntityPresent(Surfaces.INKWORK);
+		helper.runAfterDelay(50, () -> cast(player, 60));
+		helper.runAfterDelay(100, () -> {
+			helper.assertBlockPresent(EchoBlock.ECHO, HERE);
+			player.discard();
+			helper.succeed();
+		});
+	}
+
+	private static ItemStack pen() {
+		ItemStack pen = new ItemStack(InkItems.PEN);
+		pen.set(InkItems.INK, InkItems.FULL_PEN);
+		return pen;
 	}
 
 	private static long echoes(GameTestHelper helper) {
