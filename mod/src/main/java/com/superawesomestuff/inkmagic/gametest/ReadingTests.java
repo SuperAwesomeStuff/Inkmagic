@@ -192,6 +192,46 @@ public class ReadingTests {
 		helper.succeed();
 	}
 
+	/** Wherever each ring starts, and however many strokes it has. */
+	@GameTest
+	public void closeRingsWithoutALineStayApart(GameTestHelper helper) {
+		for (int gap : new int[] {3, 10, 20, 40}) {
+			for (int start = 0; start < 24; start++) {
+				for (int pieces : new int[] {1, 2, 4}) {
+					List<Stroke> strokes = new ArrayList<>();
+					for (int side : new int[] {0, 1}) {
+						List<Stroke> one = new ArrayList<>(symbol(side == 0 ? Symbol.EMBER : Symbol.TIDE, 0, 0, 0.5, 0));
+						for (int i = 0; i < pieces; i++) {
+							double from = Math.TAU * (start / 24.0 + (double) i / pieces);
+							one.add(arc(from, from + Math.TAU / pieces + 0.05, 100.5));
+						}
+						one.forEach(stroke -> strokes.add(new Stroke(stroke.dots().stream().map(dot -> new Dot(side * (200 + gap) + dot.x(), dot.y())).toList())));
+					}
+					helper.assertTrue(InkworkReader.read(strokes).size() == 2, "Rings " + gap + " apart in " + pieces + " pieces, started at " + start + ", became one");
+					strokes.add(new Stroke(List.of(new Dot(200 + gap / 2F, 100), new Dot(200 + gap / 2F, 100))));
+					helper.assertTrue(InkworkReader.read(strokes).size() == 2, "A dot between rings " + gap + " apart joined them");
+				}
+			}
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void fourRingsInEachOfTwoRingsAreRead(GameTestHelper helper) {
+		List<Stroke> strokes = new ArrayList<>();
+		for (int side : new int[] {0, 1}) {
+			strokes.add(new Stroke(arc(0, Math.TAU).dots().stream().map(dot -> new Dot(side * 300 + dot.x(), dot.y())).toList()));
+			for (int i = 0; i < 4; i++) {
+				double x = 100 + 300 * side + 55 * Math.cos(i * Math.PI / 2 + 0.7), y = 100 + 55 * Math.sin(i * Math.PI / 2 + 0.7);
+				Drawings.spell(Symbol.values()[i]).forEach(stroke -> strokes.add(new Stroke(stroke.dots().stream()
+					.map(dot -> new Dot((float) (x + (dot.x() - 100) * 0.33), (float) (y + (dot.y() - 100) * 0.33))).toList())));
+			}
+		}
+		List<Inkwork> inkworks = InkworkReader.read(strokes);
+		helper.assertTrue(inkworks.size() == 2 && inkworks.stream().allMatch(inkwork -> inkwork.hearts().size() == 4 && inkwork.blots().isEmpty()), "Read " + inkworks);
+		helper.succeed();
+	}
+
 	@GameTest
 	public void everyRingInARingIsRead(GameTestHelper helper) {
 		List<Stroke> strokes = new ArrayList<>(ring(0));

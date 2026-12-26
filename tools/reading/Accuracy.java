@@ -33,6 +33,7 @@ class Accuracy {
 		}
 		drawings();
 		twoRings();
+		apart();
 		Random random = new Random(11);
 		int read = 0, scribbles = 4000;
 		for (int i = 0; i < scribbles; i++) {
@@ -116,6 +117,32 @@ class Accuracy {
 			drift = drift * 0.9 + 0.006 * wobble * random.nextGaussian();
 			double angle = start + sweep * i / 60;
 			ring.add(new Dot((float) (x + radius * oval * (1 + drift) * Math.cos(angle)), (float) (y + radius * (1 + drift) * Math.sin(angle))));
+		}
+	}
+
+	/** Rings close to each other without a line, which have to stay two spells. */
+	static void apart() {
+		for (double wobble : new double[] {0.5, 1.0}) {
+			long joined = IntStream.range(0, 2000).parallel().filter(i -> {
+				Random random = new Random(i * 23L + 9);
+				double gap = 3 + 40 * random.nextDouble();
+				List<Stroke> strokes = new ArrayList<>();
+				for (double x : new double[] {0, 200 + gap}) {
+					List<Dot> dots = new ArrayList<>();
+					circle(dots, x, 0, 100, 1, random.nextDouble() * 7, Math.TAU * 1.02, wobble, random);
+					int pieces = 1 + random.nextInt(4);
+					for (int p = 0; p < pieces; p++) {
+						strokes.add(new Stroke(dots.subList(60 * p / pieces, Math.min(61, 60 * (p + 1) / pieces + 2))));
+					}
+					place(strokes, x == 0 ? Symbol.EMBER : Symbol.TIDE, x, 0, random.nextDouble() * 6, 55, wobble, random);
+					for (int m = 0; m < 6; m++) {
+						double angle = Math.TAU * m / 6;
+						place(strokes, Symbol.LANCE, x + 74 * Math.cos(angle), 74 * Math.sin(angle), angle + Math.PI / 2, 30, wobble, random);
+					}
+				}
+				return InkworkReader.read(strokes).stream().anyMatch(inkwork -> inkwork.rings().size() > 1);
+			}).count();
+			System.out.printf("close rings joined without a line, wobble %.1f: %d of 2000%n", wobble, joined);
 		}
 	}
 

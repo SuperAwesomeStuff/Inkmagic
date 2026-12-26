@@ -32,7 +32,8 @@ public record Ring(Dot centre, float radius, float roundness, float gap, float g
 	/** Whether a stroke goes from this ring to another beside it, and isn't a mark in one of them that is near both. */
 	boolean isJoinedTo(Ring other, Stroke line) {
 		Dot start = line.dots().getFirst(), end = line.dots().getLast();
-		return this != other && this.isNear(start) && other.isNear(end) && this.centre.distanceTo(end) > this.radius && other.centre.distanceTo(start) > other.radius;
+		float gap = this.centre.distanceTo(other.centre) - this.radius - other.radius;
+		return this != other && line.length() > Math.max(gap, 0) / 2 && this.isNear(start) && other.isNear(end) && this.centre.distanceTo(end) > this.radius && other.centre.distanceTo(start) > other.radius;
 	}
 
 	public boolean closed() {

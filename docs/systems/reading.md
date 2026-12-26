@@ -18,7 +18,7 @@ The order and direction of strokes never matter. The symbols and their shapes ar
 
 ## Limits
 
-A drawing with more than 64 strokes or 6,000 dots isn't read. A full drawing takes about 30 ms and the worst one allowed about 500 ms, so reading has to run off the server's main thread.
+A drawing with more than 64 strokes or 6,000 dots isn't read. A full drawing takes about 30 ms and the worst one allowed under a second, so reading has to run off the server's main thread.
 
 ## How well it reads
 
