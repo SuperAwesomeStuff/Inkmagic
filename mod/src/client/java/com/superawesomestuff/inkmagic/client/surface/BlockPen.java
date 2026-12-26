@@ -3,9 +3,9 @@ package com.superawesomestuff.inkmagic.client.surface;
 import com.superawesomestuff.inkmagic.InkItems;
 import com.superawesomestuff.inkmagic.page.Pages;
 import com.superawesomestuff.inkmagic.reading.Dot;
-import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
 import com.superawesomestuff.inkmagic.surface.PenStroke;
+import com.superawesomestuff.inkmagic.surface.ShowInkwork;
 import com.superawesomestuff.inkmagic.surface.Surface;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
 import java.util.ArrayList;
@@ -35,25 +35,31 @@ public final class BlockPen {
 	}
 
 	private static final int FRESH_INK = 0xFF5B4BD6, MOST_TICKS_WAITED = 20;
+	/** A line goes in pieces, so that a player can walk along it and see the ring close while they draw. */
+	private static final int TICKS_A_PIECE = 10;
 	private static @Nullable Mode mode;
 	private static @Nullable Surface surface;
 	private static List<Dot> line = new ArrayList<>();
+	/** Whether part of this line was sent before. */
+	private static boolean continues;
 	private static float inkLeft;
-	/** The last line, shown until the server's drawing has it. */
-	private static @Nullable PenStroke sent;
-	private static int waited;
+	private static long tick;
+	/** Pieces shown until the server's drawing has them. */
+	private static final List<Sent> SENT = new ArrayList<>();
+
+	private record Sent(Surface surface, Stroke stroke, long tick) {
+	}
 
 	private BlockPen() {
 	}
 
 	public static void register() {
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
-			if (sent != null && ++waited > MOST_TICKS_WAITED) {
-				sent = null;
-			}
+			tick++;
+			SENT.removeIf(piece -> tick - piece.tick > MOST_TICKS_WAITED);
 			if (mode != wanted(minecraft)) {
 				lift();
-			} else if (mode == Mode.RUB) {
+			} else if (mode == Mode.RUB || tick % TICKS_A_PIECE == 0) {
 				send();
 			}
 		});
@@ -61,8 +67,14 @@ public final class BlockPen {
 		LevelRenderEvents.COLLECT_SUBMITS.register(BlockPen::follow);
 	}
 
-	public static void arrived() {
-		sent = null;
+	public static void arrived(ShowInkwork drawing) {
+		SENT.removeIf(piece -> {
+			if (!piece.surface.isLevelWith(drawing.surface())) {
+				return false;
+			}
+			Dot end = drawing.surface().toDot(piece.surface.toWorld(piece.stroke.dots().getLast()));
+			return drawing.strokes().stream().flatMap(stroke -> stroke.dots().stream()).anyMatch(dot -> dot.distanceTo(end) < Mode.DRAW.step);
+		});
 	}
 
 	private static @Nullable Mode wanted(Minecraft minecraft) {
@@ -84,17 +96,13 @@ public final class BlockPen {
 			if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK && Surfaces.holdsInk(minecraft.level, block.getBlockPos(), block.getDirection())) {
 				touch(minecraft, new Surface(block.getBlockPos(), block.getDirection()), hit.getLocation());
 			} else {
-				send();
-				surface = null;
-				line = new ArrayList<>();
+				leave();
 			}
 		}
 		if (mode == Mode.DRAW && surface != null) {
 			show(context, surface, new Stroke(line));
 		}
-		if (sent != null) {
-			show(context, sent.surface(), sent.stroke());
-		}
+		SENT.forEach(piece -> show(context, piece.surface, piece.stroke));
 	}
 
 	private static void show(LevelSubmitContext context, Surface on, Stroke ink) {
@@ -105,16 +113,14 @@ public final class BlockPen {
 
 	private static void touch(Minecraft minecraft, Surface touched, Vec3 at) {
 		if (surface != null && !surface.isLevelWith(touched)) {
-			send();
-			surface = null;
-			line = new ArrayList<>();
+			leave();
 		}
 		if (surface == null) {
 			surface = touched;
 			inkLeft = InkItems.inkWithin(minecraft.player);
 		}
 		Dot dot = surface.toDot(at);
-		if (!line.isEmpty() && line.getLast().distanceTo(dot) < mode.step || line.size() >= InkworkReader.MOST_DOTS_READ / 2) {
+		if (!line.isEmpty() && line.getLast().distanceTo(dot) < mode.step || line.size() >= PenStroke.MOST_DOTS) {
 			return;
 		}
 		line.add(dot);
@@ -124,25 +130,34 @@ public final class BlockPen {
 		}
 	}
 
-	/** A line goes when it's finished. Rubbing goes every tick, and carries on from where it was. */
+	/** Sends what was drawn or rubbed since the last time, and carries on from where that ended. */
 	private static void send() {
 		if (surface == null || line.size() < (mode == Mode.DRAW ? 2 : 1)) {
 			return;
 		}
-		PenStroke stroke = new PenStroke(surface, new Stroke(line), mode == Mode.RUB);
-		ClientPlayNetworking.send(stroke);
-		if (mode == Mode.DRAW) {
-			sent = stroke;
-			waited = 0;
-		} else {
-			line = new ArrayList<>(line.subList(line.size() - 1, line.size()));
+		// A player who is kicked still holds the button for a moment.
+		if (ClientPlayNetworking.canSend(PenStroke.TYPE)) {
+			Stroke stroke = new Stroke(line);
+			ClientPlayNetworking.send(new PenStroke(surface, stroke, mode == Mode.RUB ? PenStroke.Kind.RUB : continues ? PenStroke.Kind.CONTINUE : PenStroke.Kind.DRAW));
+			if (mode == Mode.DRAW) {
+				SENT.add(new Sent(surface, stroke, tick));
+				inkLeft -= Surfaces.inkFor(stroke);
+			}
 		}
+		continues = true;
+		line = new ArrayList<>(line.subList(line.size() - 1, line.size()));
+	}
+
+	/** The end of a line, but maybe not of the movement. */
+	private static void leave() {
+		send();
+		surface = null;
+		line = new ArrayList<>();
+		continues = false;
 	}
 
 	private static void lift() {
-		send();
+		leave();
 		mode = null;
-		surface = null;
-		line = new ArrayList<>();
 	}
 }

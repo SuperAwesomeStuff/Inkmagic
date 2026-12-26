@@ -15,9 +15,7 @@ import net.minecraft.network.codec.StreamCodec;
 final class InkStrokes {
 	private static final int STEPS = 64, MOST = 1023;
 
-	static final StreamCodec<ByteBuf, Stroke> STROKE_STREAM = ByteBufCodecs.VAR_INT.<List<Integer>>apply(ByteBufCodecs.list(InkworkReader.MOST_DOTS_READ))
-		.map(InkStrokes::unpack, InkStrokes::pack);
-	static final StreamCodec<ByteBuf, List<Stroke>> STREAM = STROKE_STREAM.<List<Stroke>>apply(ByteBufCodecs.list(InkworkReader.MOST_STROKES_READ)).map(strokes -> {
+	static final StreamCodec<ByteBuf, List<Stroke>> STREAM = stream(InkworkReader.MOST_DOTS_READ).<List<Stroke>>apply(ByteBufCodecs.list(InkworkReader.MOST_STROKES_READ)).map(strokes -> {
 		if (dots(strokes) > InkworkReader.MOST_DOTS_READ) {
 			throw new DecoderException("Too much ink");
 		}
@@ -27,6 +25,14 @@ final class InkStrokes {
 		.validate(strokes -> dots(strokes) <= InkworkReader.MOST_DOTS_READ ? DataResult.success(strokes) : DataResult.error(() -> "Too much ink"));
 
 	private InkStrokes() {
+	}
+
+	static StreamCodec<ByteBuf, Stroke> stream(int mostDots) {
+		return ByteBufCodecs.VAR_INT.<List<Integer>>apply(ByteBufCodecs.list(mostDots)).map(InkStrokes::unpack, InkStrokes::pack);
+	}
+
+	static float length(List<Stroke> strokes) {
+		return (float) strokes.stream().mapToDouble(Stroke::length).sum();
 	}
 
 	static int dots(List<Stroke> strokes) {

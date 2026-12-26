@@ -14,8 +14,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -46,9 +48,14 @@ import org.jspecify.annotations.Nullable;
 public class InkworkEntity extends Entity {
 	/** From the block it was started on, in blocks. Big enough for a ring with a radius of 3. */
 	private static final float FURTHEST = 7;
-	private static final int TICKS_BETWEEN_CASTS = 10, TICKS_BETWEEN_SOUNDS = 60, TICKS_BETWEEN_CHECKS = 20;
+	private static final int TICKS_BETWEEN_CASTS = 10, CASTS_BETWEEN_SOUNDS = 6, TICKS_BETWEEN_CHECKS = 20;
+	/** Of all drawings together, because they share their threads with the rest of the game. */
+	private static final int MOST_READINGS = 2;
+	private static final AtomicInteger READINGS = new AtomicInteger();
 	/** How often rain takes a drop's width of ink, for each check, and how wide that is in blocks. */
 	private static final float RAIN = 0.25F, DROP = 0.12F;
+	/** Pieces of one line start this close to where the last one ended, in blocks. */
+	private static final float JOINED = 0.03F;
 	private static final EntityDataAccessor<Integer> GLOW = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.INT);
 	private static final EntityDataAccessor<Byte> FADED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BYTE);
 	private static final EntityDataAccessor<Boolean> WAXED = SynchedEntityData.defineId(InkworkEntity.class, EntityDataSerializers.BOOLEAN);
@@ -62,8 +69,9 @@ public class InkworkEntity extends Entity {
 	/** How much of the ink is used up, from 0 to 1. Only working wears it. */
 	private float worn;
 	private List<Working> spells = List.of();
-	/** How long it has worked without a break, in ticks. */
-	private int working;
+	/** Not before this game time, however often the ring opens and closes meanwhile. */
+	private long nextCast;
+	private int casts;
 	/** The ink has changed since players were last sent it, and since it was last read. */
 	private boolean unsent = true, unread = true;
 	private boolean reading;
@@ -133,19 +141,27 @@ public class InkworkEntity extends Entity {
 	 * Adds a line, and any other drawings that it joins to this one. Whoever draws last answers for the spell, because the last
 	 * line is the one that sets it off.
 	 */
-	void draw(Surface surface, Stroke stroke, List<InkworkEntity> others, ServerPlayer scribe) {
+	void draw(Surface surface, Stroke stroke, boolean continues, List<InkworkEntity> others, ServerPlayer scribe) {
 		List<Stroke> strokes = new ArrayList<>(this.strokes);
-		float used = this.worn * InkStrokes.dots(this.strokes);
+		float used = this.worn * InkStrokes.length(this.strokes);
 		boolean waxed = this.isWaxed();
 		for (InkworkEntity other : others) {
 			other.strokes.forEach(ink -> strokes.add(moved(ink, other.surface, this.surface)));
-			used += other.worn * InkStrokes.dots(other.strokes);
+			used += other.worn * InkStrokes.length(other.strokes);
 			waxed &= other.isWaxed();
 			other.discard();
 		}
-		strokes.add(moved(stroke, surface, this.surface));
+		Stroke here = moved(stroke, surface, this.surface);
+		Optional<Stroke> before = strokes.stream().filter(ink -> continues && ink.dots().getLast().distanceTo(here.dots().getFirst()) < JOINED).findFirst();
+		if (before.isPresent()) {
+			List<Dot> dots = new ArrayList<>(before.get().dots());
+			dots.addAll(here.dots().subList(1, here.dots().size()));
+			strokes.set(strokes.indexOf(before.get()), new Stroke(dots));
+		} else {
+			strokes.add(here);
+		}
 		// Fresh ink only makes up for its own share, so mending a small gap doesn't renew the whole drawing.
-		this.setWorn(used / InkStrokes.dots(strokes));
+		this.setWorn(Math.min(this.worn, used / InkStrokes.length(strokes)));
 		this.entityData.set(WAXED, waxed);
 		this.scribe = scribe.getUUID();
 		this.setStrokes(strokes);
@@ -232,13 +248,14 @@ public class InkworkEntity extends Entity {
 
 	/** One reading at a time. If the ink changes meanwhile, it's read again afterwards. */
 	private void read(ServerLevel level) {
-		if (this.reading) {
+		if (this.reading || READINGS.get() >= MOST_READINGS) {
 			return;
 		}
 		this.reading = true;
 		this.unread = false;
 		List<Stroke> strokes = this.strokes;
-		CompletableFuture.supplyAsync(() -> InkworkReader.read(strokes), Util.backgroundExecutor()).whenCompleteAsync((inkworks, error) -> {
+		READINGS.incrementAndGet();
+		CompletableFuture.supplyAsync(() -> InkworkReader.read(strokes), Util.backgroundExecutor()).whenComplete((inkworks, error) -> READINGS.decrementAndGet()).whenCompleteAsync((inkworks, error) -> {
 			this.reading = false;
 			if (error != null) {
 				Inkmagic.LOGGER.error("Couldn't read a drawing at {}", this.blockPosition(), error);
@@ -251,17 +268,15 @@ public class InkworkEntity extends Entity {
 	private void work(ServerLevel level) {
 		List<Working> closed = this.spells.stream().filter(spell -> this.isClosed(level, spell.ring)).toList();
 		this.entityData.set(GLOW, closed.stream().mapToInt(spell -> spell.spell.colour()).filter(colour -> colour != 0).findFirst().orElse(0));
-		if (closed.isEmpty()) {
-			this.working = 0;
+		if (closed.isEmpty() || level.getGameTime() < this.nextCast) {
 			return;
 		}
-		if (this.working % TICKS_BETWEEN_CASTS == 0) {
-			for (Working spell : closed) {
-				Casting.cast(spell.spell, this.origin(level, spell.ring), this.working % TICKS_BETWEEN_SOUNDS == 0);
-			}
+		this.nextCast = level.getGameTime() + TICKS_BETWEEN_CASTS;
+		for (Working spell : closed) {
+			Casting.cast(spell.spell, this.origin(level, spell.ring), this.casts % CASTS_BETWEEN_SOUNDS == 0);
 		}
-		this.working++;
-		this.setWorn(this.worn + (float) closed.stream().mapToDouble(spell -> 1 / (20 * spell.spell.seconds())).max().orElseThrow());
+		this.casts++;
+		this.setWorn(this.worn + (float) closed.stream().mapToDouble(spell -> TICKS_BETWEEN_CASTS / (20 * spell.spell.seconds())).max().orElseThrow());
 		if (this.worn >= 1) {
 			this.discard();
 			return;
@@ -354,6 +369,12 @@ public class InkworkEntity extends Entity {
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
 		return false;
+	}
+
+	/** Its box covers all its ink, so it would hold down any pressure plate inside. */
+	@Override
+	public boolean isIgnoringBlockTriggers() {
+		return true;
 	}
 
 	@Override

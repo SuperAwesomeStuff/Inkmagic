@@ -252,7 +252,7 @@ public class SpellTests {
 	}
 
 	/** Stands in for a mod that protects claims. */
-	private static final Set<BlockPos> CLAIMED = ConcurrentHashMap.newKeySet();
+	static final Set<BlockPos> CLAIMED = ConcurrentHashMap.newKeySet();
 
 	static {
 		PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, entity) -> !CLAIMED.contains(pos));

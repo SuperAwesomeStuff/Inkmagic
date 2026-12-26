@@ -6,8 +6,13 @@ import com.superawesomestuff.inkmagic.page.PageDrawing;
 import com.superawesomestuff.inkmagic.reading.Dot;
 import com.superawesomestuff.inkmagic.reading.InkworkReader;
 import com.superawesomestuff.inkmagic.reading.Stroke;
+import com.superawesomestuff.inkmagic.spell.BlockChanges;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
@@ -42,14 +47,24 @@ public final class Surfaces {
 		EntityType.Builder.<InkworkEntity>of(InkworkEntity::new, MobCategory.MISC).sized(0.1F, 0.1F).fireImmune().noLootTable().clientTrackingRange(6).build(INKWORK_KEY));
 	/** Pen moves that rub out ink take away everything this close, in blocks. */
 	private static final float RUBBER = 0.1F;
-	private static final int MOST_RUBS = 64;
 	/** Lines this close to a drawing on the same surface, in blocks, belong to it. */
 	private static final float NEAR = 0.75F;
 	private static final int MOST_NEARBY = 24;
+	/** How far away to look for them, in blocks. Further than one reaches, because the game files them under the block they started on. */
+	private static final double AROUND = 8, REACHING = 16;
 	/** Blocks take rougher lines than paper: this much line costs as much ink as one page width. */
 	private static final float BLOCKS_FOR_A_PAGE = 2;
 	/** A fast hand leaves dots far apart. They are filled in to this distance, so that rubbing and broken blocks can take part of a line. */
 	private static final float FILLED = 0.1F;
+	/** A piece of line can't honestly be longer than this, in blocks. */
+	private static final float LONGEST = 40;
+	/** A hand moves a pen over a few hundred dots a second. */
+	private static final int MOST_DOTS_A_SECOND = 3000;
+	private static final Map<ServerPlayer, Handled> HANDLED = new WeakHashMap<>();
+
+	/** How many dots of a player's lines were handled in a second. */
+	private record Handled(long second, int dots) {
+	}
 
 	private Surfaces() {
 	}
@@ -58,10 +73,13 @@ public final class Surfaces {
 		PayloadTypeRegistry.serverboundPlay().register(PenStroke.TYPE, PenStroke.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(ShowInkwork.TYPE, ShowInkwork.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(PenStroke.TYPE, (packet, context) -> {
-			if (packet.rubs()) {
+			if (!hasTime(context.player(), packet.stroke())) {
+				return;
+			}
+			if (packet.kind() == PenStroke.Kind.RUB) {
 				rub(context.player(), packet.surface(), packet.stroke());
 			} else {
-				draw(context.player(), packet.surface(), packet.stroke());
+				draw(context.player(), packet.surface(), packet.stroke(), packet.kind() == PenStroke.Kind.CONTINUE);
 			}
 		});
 		EntityTrackingEvents.START_TRACKING.register((entity, player) -> {
@@ -72,6 +90,15 @@ public final class Surfaces {
 		// With a pen, the attack button rubs out ink instead of breaking blocks.
 		AttackBlockCallback.EVENT.register((player, level, hand, pos, face) -> holdsPen(player) ? InteractionResult.FAIL : InteractionResult.PASS);
 		UseBlockCallback.EVENT.register((player, level, hand, hit) -> player.getItemInHand(hand).is(Items.HONEYCOMB) ? wax(player, level, player.getItemInHand(hand), hit) : InteractionResult.PASS);
+	}
+
+	/** Every dot costs the server time, whether it's accepted or not. */
+	private static boolean hasTime(ServerPlayer player, Stroke stroke) {
+		long second = player.level().getGameTime() / 20;
+		Handled before = HANDLED.get(player);
+		int dots = stroke.dots().size() + (before != null && before.second == second ? before.dots : 0);
+		HANDLED.put(player, new Handled(second, dots));
+		return dots <= MOST_DOTS_A_SECOND;
 	}
 
 	/** In the main hand, so that the other hand's item doesn't act on the block as well. */
@@ -90,16 +117,30 @@ public final class Surfaces {
 		return new PageDrawing(InkworkReader.VERSION, List.of(stroke)).inkUsed() * PageDrawing.SIZE / BLOCKS_FOR_A_PAGE;
 	}
 
-	/** The client says where the line went. Everything about it is checked here. */
-	public static void draw(ServerPlayer player, Surface surface, Stroke drawn) {
-		Stroke stroke = filled(drawn);
-		ServerLevel level = player.level();
-		if (drawn.dots().size() < 2 || !canReach(player, surface, stroke)
-			|| !stroke.dots().stream().map(surface::under).distinct().allMatch(under -> holdsInk(level, under, surface.face()) && level.getFluidState(under.relative(surface.face())).isEmpty())) {
+	/**
+	 * The client says where the line went. Everything about it is checked here.
+	 *
+	 * @param continues whether it's more of the line that ended where this one starts
+	 */
+	public static void draw(ServerPlayer player, Surface surface, Stroke drawn, boolean continues) {
+		if (!holdsPen(player) || drawn.dots().size() < 2) {
 			return;
 		}
-		List<InkworkEntity> nearby = near(level, surface, 8), joined = nearby.stream().filter(inkwork -> inkwork.isNear(surface, stroke, NEAR)).toList();
-		if (joined.isEmpty() && nearby.size() >= MOST_NEARBY || !InkworkEntity.canHold(joined, surface, stroke)) {
+		ServerLevel level = player.level();
+		if (!canReach(player, surface, drawn)) {
+			player.sendOverlayMessage(Component.translatable("inkmagic.surface.refused"));
+			return;
+		}
+		Stroke stroke = filled(drawn);
+		if (!under(surface, stroke).stream().allMatch(under -> level.isLoaded(under) && holdsInk(level, under, surface.face())
+			&& level.getFluidState(under.relative(surface.face())).isEmpty() && BlockChanges.mayChange(player, under))) {
+			player.sendOverlayMessage(Component.translatable("inkmagic.surface.refused"));
+			return;
+		}
+		List<InkworkEntity> nearby = near(level, surface), joined = nearby.stream().filter(inkwork -> inkwork.isNear(surface, stroke, NEAR)).toList();
+		AABB around = new AABB(surface.origin()).inflate(AROUND);
+		if (joined.isEmpty() && nearby.stream().filter(inkwork -> inkwork.getBoundingBox().intersects(around)).count() >= MOST_NEARBY
+			|| !InkworkEntity.canHold(joined, surface, stroke)) {
 			player.sendOverlayMessage(Component.translatable("inkmagic.surface.full"));
 			return;
 		}
@@ -107,17 +148,20 @@ public final class Surfaces {
 			if (joined.isEmpty()) {
 				level.addFreshEntity(InkworkEntity.start(level, surface, stroke, player));
 			} else {
-				joined.getFirst().draw(surface, stroke, joined.subList(1, joined.size()), player);
+				joined.getFirst().draw(surface, stroke, continues, joined.subList(1, joined.size()), player);
 			}
 			level.playSound(null, player, SoundEvents.INK_SAC_USE, SoundSource.PLAYERS, 0.3F, 1.4F);
 		}
 	}
 
-	public static void rub(ServerPlayer player, Surface surface, Stroke stroke) {
-		if (stroke.dots().size() <= MOST_RUBS && canReach(player, surface, stroke)) {
-			for (InkworkEntity inkwork : near(player.level(), surface, 8)) {
-				inkwork.rub(surface, stroke, RUBBER);
-			}
+	public static void rub(ServerPlayer player, Surface surface, Stroke moved) {
+		if (!holdsPen(player) || !canReach(player, surface, moved)) {
+			return;
+		}
+		Stroke stroke = filled(moved);
+		List<InkworkEntity> rubbed = near(player.level(), surface).stream().filter(inkwork -> inkwork.isNear(surface, stroke, RUBBER)).toList();
+		if (!rubbed.isEmpty() && under(surface, stroke).stream().allMatch(under -> BlockChanges.mayChange(player, under))) {
+			rubbed.forEach(inkwork -> inkwork.rub(surface, stroke, RUBBER));
 		}
 	}
 
@@ -125,8 +169,11 @@ public final class Surfaces {
 	private static InteractionResult wax(Player player, Level level, ItemStack honeycomb, BlockHitResult hit) {
 		Surface surface = new Surface(hit.getBlockPos(), hit.getDirection());
 		Stroke at = new Stroke(List.of(surface.toDot(hit.getLocation())));
-		for (InkworkEntity inkwork : player.mayBuild() && !player.isSpectator() && level.mayInteract(player, hit.getBlockPos()) ? near(level, surface, 8) : List.<InkworkEntity>of()) {
+		for (InkworkEntity inkwork : player.mayBuild() && !player.isSpectator() ? near(level, surface) : List.<InkworkEntity>of()) {
 			if (!inkwork.isWaxed() && inkwork.isNear(surface, at, 0)) {
+				if (player instanceof ServerPlayer owner && !BlockChanges.mayChange(owner, hit.getBlockPos())) {
+					return InteractionResult.FAIL;
+				}
 				if (!level.isClientSide()) {
 					inkwork.wax();
 					honeycomb.consume(1, player);
@@ -139,16 +186,22 @@ public final class Surfaces {
 		return InteractionResult.PASS;
 	}
 
-	private static List<InkworkEntity> near(Level level, Surface surface, double distance) {
-		return level.getEntitiesOfClass(InkworkEntity.class, new AABB(surface.origin()).inflate(distance), inkwork -> inkwork.isAlive() && inkwork.surface().isLevelWith(surface));
+	/** Every drawing on the same surface that could reach this far. */
+	private static List<InkworkEntity> near(Level level, Surface surface) {
+		return level.getEntitiesOfClass(InkworkEntity.class, new AABB(surface.origin()).inflate(REACHING), inkwork -> inkwork.isAlive() && inkwork.surface().isLevelWith(surface));
 	}
 
+	private static Set<BlockPos> under(Surface surface, Stroke stroke) {
+		return stroke.dots().stream().map(surface::under).collect(Collectors.toSet());
+	}
+
+	/** Whether all of a line is on the near side of the surface and within the player's reach. */
 	private static boolean canReach(ServerPlayer player, Surface surface, Stroke stroke) {
 		double reach = player.blockInteractionRange() + 1;
-		return holdsPen(player)
-			&& player.getEyePosition().subtract(surface.toWorld(stroke.dots().getFirst())).dot(surface.out()) > 0
+		return player.getEyePosition().subtract(surface.toWorld(stroke.dots().getFirst())).dot(surface.out()) > 0
+			&& stroke.length() <= LONGEST
 			&& stroke.dots().stream().allMatch(dot -> surface.toWorld(dot).distanceTo(player.getEyePosition()) <= reach)
-			&& stroke.dots().stream().map(surface::under).distinct().allMatch(under -> player.level().isLoaded(under) && player.level().mayInteract(player, under));
+			&& player.level().isLoaded(surface.origin());
 	}
 
 	private static Stroke filled(Stroke stroke) {

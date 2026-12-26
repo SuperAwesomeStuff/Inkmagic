@@ -13,15 +13,14 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.Vec3;
 
 /** Ink on the side of blocks, a little above them so that it doesn't flicker. */
 public class InkworkRenderer extends EntityRenderer<InkworkEntity, InkworkRenderer.State> {
 	private static final float HALF_WIDTH = 0.02F, HALO_WIDTH = 0.08F;
-	/** Wider than the ink, which would show past the edge of the light for someone looking from the side. */
-	private static final float CORE_WIDTH = 0.026F;
-	/** Each layer has a height of its own, far enough apart that they don't flicker. */
-	private static final float HALO_HEIGHT = 0.002F, INK_HEIGHT = 0.005F, CORE_HEIGHT = 0.008F;
+	/** Far enough apart that they don't flicker. */
+	private static final float HALO_HEIGHT = 0.002F, INK_HEIGHT = 0.005F;
 	private static final int INK = 0x2B2466;
 
 	static class State extends EntityRenderState {
@@ -54,16 +53,15 @@ public class InkworkRenderer extends EntityRenderer<InkworkEntity, InkworkRender
 		if (!state.strokes.isEmpty()) {
 			Vec3 at = new Vec3(state.x, state.y, state.z);
 			int strength = Math.round(255 * (1 - 0.7F * state.faded));
-			int colour = strength << 24 | darkened(INK, state.lightCoords);
+			// Breathes slowly, so that a working spell can't be mistaken for bright ink.
+			float breath = 0.5F + 0.5F * (float) Math.sin(state.ageInTicks * 0.15F);
+			int colour = strength << 24 | (state.glow == 0 ? darkened(INK, state.lightCoords) : ARGB.srgbLerp(0.4F + 0.4F * breath, state.glow, 0xFFFFFF) & 0xFFFFFF);
 			out.submitCustomGeometry(poseStack, RenderTypes.debugQuads(), (pose, vertices) -> ink(state.surface, state.strokes, at, colour, pose, vertices));
 			if (state.glow != 0) {
-				// Breathes slowly, so that a working spell can't be mistaken for bright ink.
-				float breath = 0.75F + 0.25F * (float) Math.sin(state.ageInTicks * 0.15F);
-				int core = Math.round(strength * breath) << 24 | state.glow, halo = Math.round(strength * breath * 0.6F) << 24 | state.glow, edge = state.glow;
+				int edge = state.glow, halo = Math.round(strength * (0.4F + 0.3F * breath)) << 24 | edge;
 				out.submitCustomGeometry(poseStack, RenderTypes.lightning(), (pose, vertices) -> {
 					strip(state.surface, state.strokes, at, HALO_HEIGHT, -HALO_WIDTH, edge, 0, halo, pose, vertices);
 					strip(state.surface, state.strokes, at, HALO_HEIGHT, 0, halo, HALO_WIDTH, edge, pose, vertices);
-					strip(state.surface, state.strokes, at, CORE_HEIGHT, -CORE_WIDTH, core, CORE_WIDTH, core, pose, vertices);
 				});
 			}
 		}

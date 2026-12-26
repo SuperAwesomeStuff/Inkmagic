@@ -21,7 +21,7 @@ public class InkmagicClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(ShowInkwork.TYPE, (packet, context) -> {
 			if (context.player().level().getEntity(packet.entity()) instanceof InkworkEntity inkwork) {
 				inkwork.show(packet.surface(), packet.strokes());
-				BlockPen.arrived();
+				BlockPen.arrived(packet);
 			}
 		});
 		BlockPen.register();

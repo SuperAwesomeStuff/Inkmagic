@@ -48,7 +48,8 @@ public final class Casting {
 		List<Substance> substances = spell.hearts().stream().map(Substance::of).sorted(Comparator.comparingDouble(substance -> substance.harm)).toList();
 		Vec3 aim = waver(origin.aim(spell), spell.steadiness(), level.getRandom());
 		Reach reach = Reach.of(spell, origin.at(), aim);
-		boolean soft = spell.amount(Symbol.HUSH) > 0;
+		// Without a caster there's nobody to answer for harm.
+		boolean soft = spell.amount(Symbol.HUSH) > 0 || origin.caster() == null;
 		for (Entity entity : level.getEntities((Entity) null, reach.box(), entity -> canTouch(origin, entity))) {
 			Vec3 middle = entity.getBoundingBox().getCenter();
 			if (reach.contains(middle) && !(origin.held() && entity == origin.caster() && spell.amount(Symbol.BLOOM) == 0 && spell.amount(Symbol.LOFT) == 0)) {
@@ -76,7 +77,10 @@ public final class Casting {
 		if (!entity.isAlive() || entity.isSpectator() || entity instanceof BlockAttachedEntity || entity instanceof ArmorStand) {
 			return false;
 		}
-		return !(entity instanceof Player player) || player == origin.caster() || origin.caster() != null && origin.caster().canHarmPlayer(player);
+		if (!(entity instanceof Player player) || player == origin.caster()) {
+			return true;
+		}
+		return origin.caster() == null ? origin.level().isPvpAllowed() : origin.caster().canHarmPlayer(player);
 	}
 
 	/** An unsteady spell goes off to one side, by up to 35 degrees. */
@@ -111,7 +115,7 @@ public final class Casting {
 		Vec3 motion = along
 			.add(outward.scale(asked * Math.clamp(spell.amount(Symbol.BLOOM) - spell.amount(Symbol.KNOT), -2, 2)))
 			.add(0, asked * spell.amount(Symbol.LOFT), 0);
-		push(entity, motion.scale(0.5 * spell.power() * (soft ? 0.5 : 1)));
+		push(entity, motion.scale(0.5 * spell.power() * (hush > 0 ? 0.5 : 1)));
 	}
 
 	private static void push(Entity entity, Vec3 motion) {
@@ -132,6 +136,11 @@ public final class Casting {
 				return;
 			}
 			BlockState state = level.getBlockState(pos);
+			// A lattice that covered its own drawing, or a spell that dug it up, would stop at once.
+			double out = Vec3.atCenterOf(pos).subtract(origin.at()).dot(origin.out());
+			if (!origin.held() && (lattice > 0 ? out > 0 && out < 1 : (lattice < 0 || knot < 0) && out < 0 && out > -1)) {
+				continue;
+			}
 			if (lattice > 0) {
 				substances.stream().map(Casting::solid).filter(block -> block != Blocks.AIR).findFirst()
 					.filter(block -> level.isUnobstructed(null, block.defaultBlockState().getCollisionShape(level, pos).move(pos)))

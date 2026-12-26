@@ -11,9 +11,11 @@ import com.superawesomestuff.inkmagic.surface.Surface;
 import com.superawesomestuff.inkmagic.surface.Surfaces;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.BlockHitResult;
@@ -103,12 +106,12 @@ public class SurfaceTests {
 	public void linesOutOfReachOrWithoutInkAreRefused(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		Surface surface = new Surface(helper.absolutePos(new BlockPos(4, 1, 4)), Direction.UP);
-		Surfaces.draw(player, new Surface(surface.origin().east(20), Direction.UP), LINE);
-		Surfaces.draw(player, new Surface(surface.origin(), Direction.DOWN), LINE);
+		Surfaces.draw(player, new Surface(surface.origin().east(20), Direction.UP), LINE, false);
+		Surfaces.draw(player, new Surface(surface.origin(), Direction.DOWN), LINE, false);
 		player.getMainHandItem().set(InkItems.INK, 0F);
-		Surfaces.draw(player, surface, LINE);
+		Surfaces.draw(player, surface, LINE, false);
 		player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-		Surfaces.draw(player, surface, LINE);
+		Surfaces.draw(player, surface, LINE, false);
 		helper.assertTrue(drawings(helper).isEmpty(), "Nothing should be drawn");
 		player.discard();
 		helper.succeed();
@@ -158,7 +161,7 @@ public class SurfaceTests {
 				helper.setBlock(pos, Blocks.AIR);
 			}
 			player.setItemInHand(InteractionHand.MAIN_HAND, pen());
-			Surfaces.draw(player, at(helper, 4, 4), LINE);
+			Surfaces.draw(player, at(helper, 4, 4), LINE, false);
 			InkworkEntity plain = only(helper);
 			helper.setBlock(new BlockPos(4, 2, 4), Blocks.WATER);
 			helper.runAfterDelay(25, () -> {
@@ -173,10 +176,10 @@ public class SurfaceTests {
 	public void aLineBetweenDrawingsJoinsThem(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
 		Surface left = at(helper, 2, 4), right = at(helper, 6, 4);
-		Surfaces.draw(player, left, LINE);
-		Surfaces.draw(player, right, LINE);
+		Surfaces.draw(player, left, LINE, false);
+		Surfaces.draw(player, right, LINE, false);
 		helper.assertTrue(drawings(helper).size() == 2, "Lines far apart are drawings of their own");
-		Surfaces.draw(player, left, new Stroke(List.of(new Dot(1, 0.5F), new Dot(4, 0.5F))));
+		Surfaces.draw(player, left, new Stroke(List.of(new Dot(1, 0.5F), new Dot(4, 0.5F))), false);
 		helper.assertTrue(only(helper).strokes().size() == 3, "The line should join them");
 		player.discard();
 		helper.succeed();
@@ -185,7 +188,7 @@ public class SurfaceTests {
 	@GameTest
 	public void drawingUsesInk(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
-		Surfaces.draw(player, at(helper, 4, 4), new Stroke(List.of(new Dot(0, 0.5F), new Dot(2, 0.5F))));
+		Surfaces.draw(player, at(helper, 4, 4), new Stroke(List.of(new Dot(0, 0.5F), new Dot(2, 0.5F))), false);
 		float left = player.getMainHandItem().get(InkItems.INK);
 		helper.assertTrue(Math.abs(InkItems.FULL_PEN - 1 - left) < 0.02, "Two blocks of line should use 1 page width of ink, leaving " + left);
 		player.discard();
@@ -205,7 +208,7 @@ public class SurfaceTests {
 		InkworkEntity loaded = load(helper, saved);
 		helper.assertTrue(loaded.strokes().equals(load(helper, save(helper, loaded)).strokes()) && loaded.surface().equals(first.surface()), "A drawing should survive a save");
 		drawings(helper).stream().filter(inkwork -> inkwork != loaded).forEach(InkworkEntity::discard);
-		Surfaces.draw(player, at(helper, 4, 4), LINE);
+		Surfaces.draw(player, at(helper, 4, 4), LINE, false);
 		helper.assertTrue(loaded.faded() > 0.4F && loaded.faded() < 0.5F, "A short line should renew only a little: " + loaded.faded());
 		loaded.discard();
 		saved.putFloat("worn", 0.9999F);
@@ -220,11 +223,115 @@ public class SurfaceTests {
 	@GameTest(maxTicks = 60)
 	public void anEmptyRingTakesOnlyItsOwnInk(GameTestHelper helper) {
 		ServerPlayer player = floor(helper);
-		Surfaces.draw(player, at(helper, 4, 4), new Stroke(List.of(new Dot(-1.8F, 0.5F), new Dot(-1, 0.5F))));
+		Surfaces.draw(player, at(helper, 4, 4), new Stroke(List.of(new Dot(-1.8F, 0.5F), new Dot(-1, 0.5F))), false);
 		drawAll(helper, player, Drawings.ring(0));
 		InkworkEntity inkwork = only(helper);
 		helper.runAfterDelay(20, () -> {
 			helper.assertTrue(inkwork.isAlive() && inkwork.strokes().size() == 1, "Only the line outside should be left, not " + inkwork.strokes().size() + " strokes");
+			player.discard();
+			helper.succeed();
+		});
+	}
+
+	/** Pets and villagers mustn't die to a spell that nobody answers for. */
+	@GameTest(maxTicks = 300)
+	public void withoutItsScribeASpellHarmsNothing(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		drawAll(helper, player, Drawings.spell(Symbol.RIME));
+		CompoundTag saved = save(helper, only(helper));
+		only(helper).discard();
+		saved.store("scribe", UUIDUtil.CODEC, UUID.randomUUID());
+		InkworkEntity inkwork = load(helper, saved);
+		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2, 4.5));
+		helper.runAfterDelay(200, () -> {
+			helper.assertTrue(isWorking(inkwork), "It should still work");
+			helper.assertTrue(pig.getHealth() == pig.getMaxHealth() && pig.getTicksFrozen() == 0, "The pig should be fine, not at " + pig.getHealth());
+			player.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 60)
+	public void claimsKeepOthersPensOut(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		drawAll(helper, player, Drawings.spell(Symbol.GLOW));
+		InkworkEntity inkwork = only(helper);
+		int before = dots(inkwork);
+		for (BlockPos pos : BlockPos.betweenClosed(1, 1, 1, 7, 1, 7)) {
+			SpellTests.CLAIMED.add(helper.absolutePos(pos).immutable());
+		}
+		Surfaces.rub(player, inkwork.surface(), new Stroke(List.of(inkwork.strokes().getFirst().dots().getFirst())));
+		Surfaces.draw(player, at(helper, 4, 4), LINE, false);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.HONEYCOMB));
+		BlockPos middle = helper.absolutePos(new BlockPos(4, 1, 4));
+		player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+			new BlockHitResult(Vec3.atCenterOf(middle).add(0, 0.5, 0), Direction.UP, middle, false));
+		SpellTests.CLAIMED.removeIf(pos -> helper.getBounds().contains(Vec3.atCenterOf(pos)));
+		helper.assertTrue(dots(inkwork) == before && !inkwork.isWaxed(), "Nothing should change in a claim");
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 200)
+	public void pulsingARingDoesntSaveInk(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		List<Stroke> open = new ArrayList<>(Drawings.spell(Symbol.GLOW));
+		open.set(0, Drawings.ring(0.6).getFirst());
+		drawAll(helper, player, open);
+		InkworkEntity inkwork = only(helper);
+		BlockPos power = new BlockPos(5, 0, 4);
+		for (int i = 0; i < 100; i++) {
+			boolean on = i % 2 == 0;
+			helper.runAfterDelay(20 + i, () -> helper.setBlock(power, on ? Blocks.REDSTONE_BLOCK : Blocks.AIR));
+		}
+		helper.runAfterDelay(121, () -> {
+			// 100 ticks are at most 10 or 11 castings, and each wears 10 ticks of a spell that lasts 10 minutes at most.
+			float worn = save(helper, inkwork).getFloatOr("worn", 0), casting = 10F / (20 * 600);
+			helper.assertTrue(worn >= 8 * casting && worn < 20 * casting, "Pulsing should wear as much as staying on, not " + worn / casting + " castings");
+			player.discard();
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void aDrawingDoesntHoldDownPlates(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		drawAll(helper, player, Drawings.ring(0.6));
+		BlockPos plate = new BlockPos(4, 2, 4);
+		helper.setBlock(plate, Blocks.OAK_PRESSURE_PLATE);
+		Pig pig = helper.spawnWithNoFreeWill(EntityTypes.PIG, new Vec3(4.5, 2.1, 4.5));
+		helper.runAfterDelay(20, () -> {
+			helper.assertBlockProperty(plate, BlockStateProperties.POWERED, true);
+			pig.discard();
+			helper.runAfterDelay(50, () -> {
+				helper.assertBlockProperty(plate, BlockStateProperties.POWERED, false);
+				player.discard();
+				helper.succeed();
+			});
+		});
+	}
+
+	@GameTest
+	public void aLineInPiecesIsOneStroke(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		Surface surface = at(helper, 4, 4);
+		Surfaces.draw(player, surface, LINE, false);
+		Surfaces.draw(player, surface, new Stroke(List.of(LINE.dots().getLast(), new Dot(0.8F, 0.9F))), true);
+		helper.assertTrue(only(helper).strokes().size() == 1, "The second piece should carry on the first");
+		Surfaces.draw(player, surface, new Stroke(List.of(new Dot(0.8F, 0.9F), new Dot(0.2F, 0.9F))), false);
+		helper.assertTrue(only(helper).strokes().size() == 2, "A new line should be a stroke of its own");
+		player.discard();
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 100)
+	public void aLatticeLeavesItsOwnDrawingOpen(GameTestHelper helper) {
+		ServerPlayer player = floor(helper);
+		drawAll(helper, player, Drawings.spell(Symbol.RIME, out(Symbol.LATTICE)));
+		InkworkEntity inkwork = only(helper);
+		helper.runAfterDelay(60, () -> {
+			helper.assertTrue(isWorking(inkwork), "The lattice shouldn't cover its own ink");
+			helper.assertBlockPresent(Blocks.PACKED_ICE, new BlockPos(4, 3, 4));
 			player.discard();
 			helper.succeed();
 		});
@@ -273,7 +380,7 @@ public class SurfaceTests {
 	private static void drawAll(GameTestHelper helper, ServerPlayer player, List<Stroke> strokes) {
 		Surface surface = new Surface(helper.absolutePos(new BlockPos(4, 1, 4)), Direction.UP);
 		for (Stroke stroke : strokes) {
-			Surfaces.draw(player, surface, new Stroke(stroke.dots().stream().map(dot -> new Dot(dot.x() / 100 - 0.5F, dot.y() / 100 - 0.5F)).toList()));
+			Surfaces.draw(player, surface, new Stroke(stroke.dots().stream().map(dot -> new Dot(dot.x() / 100 - 0.5F, dot.y() / 100 - 0.5F)).toList()), false);
 		}
 	}
 

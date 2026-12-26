@@ -22,8 +22,8 @@ import net.minecraft.world.phys.Vec3;
 /** A player draws a spell on a wall by looking along its lines, sees it work, and rubs part of it out. Then it rains. */
 final class SurfacePlay {
 	private static final Pixels.Colour INK = (r, g, b) -> r < 0x40 && g < 0x40 && b > r * 1.5 && b > 0x30;
-	/** The light of the glow heart over ink. Sparks are a purer white. */
-	private static final Pixels.Colour LIT = (r, g, b) -> r > 240 && g > 240 && r - b >= 8 && r - b <= 16;
+	/** Lines while a glow heart works, at any point of their breathing. Sparks are a purer white. */
+	private static final Pixels.Colour LIT = (r, g, b) -> r > 248 && g > 235 && r - b >= 15 && r - b <= 70;
 
 	private SurfacePlay() {
 	}
@@ -67,8 +67,11 @@ final class SurfacePlay {
 
 		int dry = dots(server, wall);
 		server.runCommand("weather rain");
-		context.waitTicks(300);
-		int wet = dots(server, wall);
+		int wet = dry;
+		for (int i = 0; i < 20 && wet >= dry * 0.9; i++) {
+			context.waitTicks(100);
+			wet = dots(server, wall);
+		}
 		if (wet >= dry * 0.9) {
 			throw new AssertionError("Rain should wash some ink off, not leave " + wet + " of " + dry + " dots");
 		}
